@@ -35,7 +35,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, type StdioOptions } from "node:child_process";
 import Database from "better-sqlite3";
 import {
   parseSchedule,
@@ -122,26 +122,65 @@ function writeStatus(
  * afterwards, by the resume file the next start finds — see RESUME_FILE.
  */
 
+type ScriptResult = { ok: boolean; code: number; stdout: string };
+
 /**
  * Run one bundled script and resolve when it exits. Async so a stage can start
  * two of them at once.
+ *
+ * With `capture`, what the script printed to stdout comes back as well — still
+ * echoed, so the container log reads the same either way.
  */
-function runScriptAsync(name: string, args: string[] = []): Promise<boolean> {
+function runScript(
+  name: string,
+  args: string[] = [],
+  capture = false,
+): Promise<ScriptResult> {
   const js = path.join(SCRIPTS_DIR, name.replace(/\.ts$/, ".js"));
   const useSource = !fs.existsSync(js);
+  const options = {
+    stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"] as StdioOptions,
+    env: { ...process.env, CDB_DATA_DIR: DATA_DIR },
+  };
   const child = useSource
-    ? spawn("npx", ["tsx", path.join("scripts", name), ...args], {
-        stdio: ["ignore", "inherit", "inherit"],
-        env: { ...process.env, CDB_DATA_DIR: DATA_DIR },
-      })
-    : spawn(process.execPath, [js, ...args], {
-        stdio: ["ignore", "inherit", "inherit"],
-        env: { ...process.env, CDB_DATA_DIR: DATA_DIR },
-      });
-  return new Promise((resolve) => {
-    child.on("close", (code) => resolve(code === 0));
-    child.on("error", () => resolve(false));
+    ? spawn("npx", ["tsx", path.join("scripts", name), ...args], options)
+    : spawn(process.execPath, [js, ...args], options);
+  let stdout = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    stdout += chunk;
+    process.stdout.write(chunk);
   });
+  return new Promise((resolve) => {
+    child.on("close", (code) => resolve({ ok: code === 0, code: code ?? 1, stdout }));
+    child.on("error", () => resolve({ ok: false, code: 1, stdout }));
+  });
+}
+
+/** How many cards a database holds; undefined if it cannot be read. */
+function countCards(file: string): number | undefined {
+  try {
+    const db = new Database(file, { readonly: true, fileMustExist: true });
+    try {
+      return (db.prepare("SELECT COUNT(*) n FROM cards").get() as { n: number }).n;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The summary diff-refresh prints as its last line of stdout, or "{}" when
+ * there is none to be had — the notifier reads that as "nothing changed".
+ */
+function diffSummary(stdout: string): string {
+  const line = stdout.trim().split("\n").pop() ?? "";
+  try {
+    return JSON.stringify(JSON.parse(line));
+  } catch {
+    return "{}";
+  }
 }
 
 /** A consistent copy of the live DB, taken while the app keeps serving. */
@@ -185,6 +224,12 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
 
   let ok = true;
   let failedStage = "";
+  let failedCode = 1;
+  // What the run changed, for the notification. From 2026-08-20 to 2026-12-18
+  // the daemon passed "{}" here, so every successful run read as "nothing
+  // changed" and the only pushes that ever arrived were failures.
+  let summary = "{}";
+  let cardsBefore: number | undefined;
   try {
     const before = snapshot();
 
@@ -204,17 +249,21 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
         // the stage takes as long as its slowest script instead of their sum.
         log(`--- ${id}: ${stage.scripts.join(" + ")} (parallel) ---`);
         const results = await Promise.all(
-          stage.scripts.map((script) => runScriptAsync(script)),
+          stage.scripts.map((script) => runScript(script)),
         );
-        if (results.some((r) => !r)) {
+        const failed = results.find((r) => !r.ok);
+        if (failed) {
           failedStage = id;
+          failedCode = failed.code;
           ok = false;
         }
       } else {
         for (const script of stage.scripts) {
           log(`--- ${id}: ${script} ---`);
-          if (!(await runScriptAsync(script))) {
+          const r = await runScript(script);
+          if (!r.ok) {
             failedStage = id;
+            failedCode = r.code;
             ok = false;
             break;
           }
@@ -227,11 +276,13 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
       // Never fatal: a refresh that scraped fine must not be reported as a
       // failure because the bookkeeping did not.
       log("--- changelog ---");
-      await runScriptAsync("diff-refresh.ts", [
-        BEFORE_DB,
-        LIVE_DB,
-        `--run-at=${startedAt}`,
-      ]);
+      cardsBefore = countCards(BEFORE_DB);
+      const diff = await runScript(
+        "diff-refresh.ts",
+        [BEFORE_DB, LIVE_DB, `--run-at=${startedAt}`],
+        true,
+      );
+      summary = diffSummary(diff.stdout);
     }
   } finally {
     fs.rmSync(LOCK_FILE, { force: true });
@@ -244,17 +295,9 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
   // not something to resume.
   fs.rmSync(RESUME_FILE, { force: true });
 
+  const cardsAfter = ok ? countCards(LIVE_DB) : undefined;
   if (ok) {
-    const n = (() => {
-      try {
-        const db = new Database(LIVE_DB, { readonly: true });
-        const r = db.prepare("SELECT COUNT(*) n FROM cards").get() as { n: number };
-        db.close();
-        return r.n;
-      } catch {
-        return -1;
-      }
-    })();
+    const n = cardsAfter ?? -1;
     writeStatus("ok", `${n} cards`, chosen, startedAt, trigger);
     log(`=== refresh done (${n} cards) ===`);
   } else {
@@ -267,9 +310,15 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
     );
     log(`FAILED at ${failedStage}`);
   }
-  await runScriptAsync(
+  const counts =
+    cardsBefore !== undefined && cardsAfter !== undefined
+      ? [String(cardsBefore), String(cardsAfter)]
+      : [];
+  await runScript(
     "notify-refresh.ts",
-    ok ? ["ok", "{}"] : ["failed", failedStage || "refresh", "1"],
+    ok
+      ? ["ok", summary, ...counts]
+      : ["failed", failedStage || "refresh", String(failedCode)],
   );
   return ok;
 }

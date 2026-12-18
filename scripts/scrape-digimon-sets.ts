@@ -21,6 +21,7 @@
 import Database from "better-sqlite3";
 import path from "node:path";
 import { reportProgress } from "../src/lib/refresh-progress";
+import { fetchWithRetry } from "../src/lib/scraper/fetch-retry";
 
 const DB_PATH = path.join(
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync"),
@@ -74,7 +75,7 @@ async function main() {
     true,
   );
   const dryRun = process.argv.includes("--dry-run");
-  const res = await fetch(LIST_URL, { headers: { "user-agent": UA } });
+  const res = await fetchWithRetry(LIST_URL, { headers: { "user-agent": UA } });
   if (!res.ok) throw new Error(`GET card list failed: ${res.status}`);
   const sets = parseSetOptions(await res.text());
 
