@@ -68,12 +68,14 @@ describe("buildRefreshNotification", () => {
     expect(note.body).toContain("新卡图 ja 12/en 3");
   });
 
-  it("reports a failure at max priority, saying the data is untouched", () => {
-    const note = buildFailureNotification("text-ja", 1, opts);
+  it("reports a failure at max priority, without claiming a rollback", () => {
+    const note = buildFailureNotification("text", 1, opts);
     expect(note.priority).toBe(5);
     expect(note.title).toBe("卡表更新失败");
-    expect(note.body).toContain("text-ja");
-    expect(note.body).toContain("没有被改动");
+    expect(note.body).toContain("text 阶段失败");
+    expect(note.body).toContain("其后的阶段未运行");
+    // The daemon writes the live database; nothing is thrown away on failure.
+    expect(note.body).not.toContain("没有被改动");
   });
 });
 

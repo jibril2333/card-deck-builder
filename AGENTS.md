@@ -145,6 +145,14 @@ everything would rewrite **4287** image URLs to its own scans, lowercase
 official scrapers keep the cards they own, and this one only fills the gap
 where they are silent.
 
+The requests a whole stage stands on — the digimoncard.io catalogue, the card-set
+list, each page of the Chinese feed — go through `fetchWithRetry`
+(`src/lib/scraper/fetch-retry.ts`): three attempts, 10s then 60s apart, for a
+network error, a 5xx or a 429, and none for any other status. A 504 and a TCP
+timeout on the Chinese feed's first page (2026-12-17, 2026-12-08) each cost a
+day of every later stage before it existed. The per-set scrapers catch a
+failed set and carry on, so they do without.
+
 Runs happen three ways, all of them inside the container:
 1. **On a schedule** — `scripts/refresh-daemon.ts` ticks every minute and fires
    when the settings page's schedule says so. That schedule is arithmetic in
@@ -477,7 +485,17 @@ Two cases, and only two:
   A run that changed nothing sends nothing — that's most weeks, and a weekly
   "no news" push is how a channel gets muted.
 - **The run failed.** Max priority. This is the case where silence is the
-  actual problem: the data just quietly stops being current.
+  actual problem: the data just quietly stops being current. The message
+  names the stage and says the stages after it did not run; it does not
+  promise a rollback, because there is none — what earlier stages wrote stays.
+
+What "changed" means is the changelog's summary: the daemon captures the last
+line of `diff-refresh.ts`'s stdout and passes it on, with the card totals from
+the snapshot and the live file. From 2026-08-20, when the refresh moved into
+the container, until 2026-12-18 it passed `{}` instead — every successful run
+read as "nothing changed", and the only pushes that ever arrived were
+failures. `tests/refresh-daemon-notify.test.ts` runs the daemon against stub
+scripts and checks the arguments the notifier receives.
 
 **Configured in the app** — 管理页 → 更新通知 (server / topic / token). The page
 writes `data.nosync/ntfy.json` (mode 0600, holds a credential) and the HOST
@@ -487,8 +505,8 @@ things on the machine. `CDB_NTFY_URL` + `CDB_NTFY_TOKEN` in the environment
 override the file, which is how the tests point it at a stand-in server.
 
 Nothing configured = the feature is off, silently. Notification failures can
-never fail a refresh: by the time one is sent, a validated database has already
-been swapped in, and throwing that away over a missed push would be absurd.
+never fail a refresh: by the time one is sent the scrape has already been
+written, and reporting that as a failure over a missed push would be absurd.
 See `scripts/notify-refresh.ts`; the message is built (and tested) in
 `src/lib/refresh-notify.ts`, the settings shape in `src/lib/ntfy-config.ts`.
 

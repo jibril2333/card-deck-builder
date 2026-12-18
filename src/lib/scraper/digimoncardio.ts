@@ -7,6 +7,8 @@
  * subtly different rows for the same card.
  */
 
+import { fetchWithRetry } from "./fetch-retry";
+
 const DIGIMONCARDIO_API = "https://digimoncard.io/api-public/search";
 const DIGIMONCARDIO_IMG_BASE = "https://images.digimoncard.io/images/cards";
 const UA = "card-deck-builder/0.1 (digimoncardio)";
@@ -73,7 +75,7 @@ const FULL_CATALOGUE_QUERY = "-";
 export async function fetchCatalogue(query = ""): Promise<ApiCard[]> {
   // A blank `n` is a 422 now, not "everything" — never send one.
   const n = query.trim() || FULL_CATALOGUE_QUERY;
-  const res = await fetch(`${DIGIMONCARDIO_API}?n=${encodeURIComponent(n)}`, {
+  const res = await fetchWithRetry(`${DIGIMONCARDIO_API}?n=${encodeURIComponent(n)}`, {
     headers: { "user-agent": UA },
     redirect: "follow",
   });

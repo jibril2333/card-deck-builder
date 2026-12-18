@@ -94,6 +94,12 @@ export function buildRefreshNotification(
 /**
  * The notification for a failed run. Always sent — this is the case where
  * silence is the actual problem.
+ *
+ * The refresh writes the live database as it goes, so a failed run is not a
+ * rolled-back one: what the earlier stages wrote stays, and the stages after
+ * the failure simply did not happen. The text used to promise the opposite —
+ * "the live database was not touched" — a leftover from the copy-and-swap
+ * pipeline the container daemon replaced.
  */
 export function buildFailureNotification(
   stage: string,
@@ -102,7 +108,7 @@ export function buildFailureNotification(
 ): Notification {
   return {
     title: "卡表更新失败",
-    body: `${stage} 失败(exit ${exitCode})。线上库没有被改动,数据还是上一次的。`,
+    body: `${stage} 阶段失败(exit ${exitCode}),其后的阶段未运行。已写入的数据保留。`,
     priority: 5,
     tags: ["warning"],
     click: opts.adminUrl,

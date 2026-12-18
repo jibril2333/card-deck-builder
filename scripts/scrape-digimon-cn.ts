@@ -39,6 +39,7 @@ import {
 } from "../src/lib/scraper/digimon-cn";
 import { reportProgress } from "../src/lib/refresh-progress";
 import { recordSourceRun } from "../src/lib/scrape-health";
+import { fetchWithRetry } from "../src/lib/scraper/fetch-retry";
 
 // CDB_DATA_DIR lets a long run write a COPY of the DB while the prod container
 // keeps serving the real one (host writes to the bind-mounted DB corrupt the
@@ -76,7 +77,7 @@ async function fetchPage(pageNum: number): Promise<{
   list: CnCard[];
   totalPage: number;
 }> {
-  const r = await fetch(`${API}?page=${pageNum}&limit=${PAGE_SIZE}`, {
+  const r = await fetchWithRetry(`${API}?page=${pageNum}&limit=${PAGE_SIZE}`, {
     headers: { "user-agent": UA, accept: "application/json" },
   });
   if (!r.ok) throw new Error(`page ${pageNum}: HTTP ${r.status}`);
