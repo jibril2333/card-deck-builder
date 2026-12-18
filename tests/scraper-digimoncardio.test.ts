@@ -44,7 +44,13 @@ function api(overrides: Partial<ApiCard> = {}): ApiCard {
   };
 }
 
-describe("toCardRow routes the second effect block by card type", () => {
+/**
+ * The second block is a security effect or an inherited effect, unlabelled.
+ * It used to be filed by card type — security on Options and Tamers — and the
+ * cards below are the ones that came out in the wrong slot, where the official
+ * sites (which leave the other slot empty) could never take them back out.
+ */
+describe("toCardRow routes the second effect block by its own [Security] timing", () => {
   it("Digimon → inherited effect", () => {
     const r = toCardRow(api({ type: "Digimon" }));
     expect(r.inherited_effect).toBe("second block");
@@ -52,11 +58,32 @@ describe("toCardRow routes the second effect block by card type", () => {
     expect(r.dual_effect).toBe("");
   });
 
-  it("Option → security effect", () => {
-    const r = toCardRow(api({ type: "Option" }));
-    expect(r.security_effect).toBe("second block");
+  it("an Option's [Security] line → security effect", () => {
+    const text = "[Security] Activate this card's [Main] effect.";
+    const r = toCardRow(api({ type: "Option", source_effect: text }));
+    expect(r.security_effect).toBe(text);
     expect(r.inherited_effect).toBe("");
-    expect(r.dual_effect).toBe("");
+  });
+
+  it("a Tamer's inherited effect stays an inherited effect (BT12-088)", () => {
+    const text = "[Your Turn] This Digimon gets +2000 DP.";
+    const r = toCardRow(api({ type: "Tamer", source_effect: text }));
+    expect(r.inherited_effect).toBe(text);
+    expect(r.security_effect).toBe("");
+  });
+
+  it("an Option's inherited effect stays an inherited effect (EX5-070)", () => {
+    const text = "[All Turns] When this Digimon would leave the battle area, …";
+    const r = toCardRow(api({ type: "Option", source_effect: text }));
+    expect(r.inherited_effect).toBe(text);
+    expect(r.security_effect).toBe("");
+  });
+
+  it("a Digimon's [Security] line is a security effect (AD1-017)", () => {
+    const text = "[Security] Give 1 of your opponent's Digimon ＜Security A. -1＞.";
+    const r = toCardRow(api({ type: "Digimon", source_effect: text }));
+    expect(r.security_effect).toBe(text);
+    expect(r.inherited_effect).toBe("");
   });
 
   it("Dual → the Option HALF, not an inherited effect", () => {

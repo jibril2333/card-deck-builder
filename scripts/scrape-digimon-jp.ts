@@ -29,6 +29,11 @@ import {
 } from "../src/lib/db/translations-ddl";
 import { reportProgress } from "../src/lib/refresh-progress";
 import { recordSourceRun } from "../src/lib/scrape-health";
+import {
+  OFFICIAL_BLOCKS_DDL,
+  UPSERT_OFFICIAL_BLOCKS_SQL,
+  printedSlots,
+} from "../src/lib/official-blocks";
 
 // CDB_DATA_DIR lets a long run write a COPY of the DB while the prod container
 // keeps serving the real one (host writes to the bind-mounted DB corrupt the
@@ -75,6 +80,10 @@ async function main() {
   db.pragma("journal_mode = WAL");
   db.exec(CARD_TRANSLATIONS_DDL);
   const upsert = db.prepare(UPSERT_TRANSLATION_SQL);
+  // What this site printed for each card it returned — see lib/official-blocks.
+  db.exec(OFFICIAL_BLOCKS_DDL);
+  const recordBlocks = db.prepare(UPSERT_OFFICIAL_BLOCKS_SQL);
+  const seenAt = new Date().toISOString();
   // Which fields a card HAS is a fact about the printed card, not about the
   // language — and the JP site is the one that gets it right. Across 520 cards
   // it prints 形態/属性 only on Digimon and Digi-Eggs, never on Tamers or
@@ -179,6 +188,12 @@ async function main() {
     const tx = db.transaction(() => {
       for (const c of cards) {
         if (!c.name) continue;
+        recordBlocks.run({
+          source: "ja",
+          code: c.code,
+          printed: printedSlots(c).join(","),
+          seen_at: seenAt,
+        });
         upsert.run({
           code: c.code,
           lang: "ja",

@@ -12,6 +12,7 @@ import * as cheerio from "cheerio";
 // `AnyNode` was a public re-export in older versions of cheerio. In 1.x
 // it has to be pulled from the underlying domhandler package directly.
 import type { AnyNode } from "domhandler";
+import { isPlaceholder } from "../official-blocks";
 
 export type ScrapedCard = {
   code: string;
@@ -499,7 +500,9 @@ function effectByLabel(
       return false;
     }
   });
-  return out;
+  // "-" (EX6, EX8) and "ー" (BT26) are how the EN site prints an empty block.
+  // Stored, they showed as a 进化元效果 reading "-" on 53 cards.
+  return isPlaceholder(out) ? null : out;
 }
 
 /**

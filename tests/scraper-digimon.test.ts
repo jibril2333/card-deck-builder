@@ -56,6 +56,17 @@ describe("parseCardBlock", () => {
     return parseCardBlock($, block);
   }
 
+  it("reads a dash-only block as no block", () => {
+    // How the EN site prints an empty inherited effect: "-" on EX6/EX8, the
+    // katakana long-vowel mark on BT26. Stored, 53 cards showed a 进化元效果
+    // reading "-".
+    for (const dash of ["-", "\u30FC", " － "]) {
+      const c = parseFirst(FIXTURE_DIGIMON_BASE.replace("+1000 DP.", dash));
+      expect(c!.inherited_effect, JSON.stringify(dash)).toBeNull();
+      expect(c!.main_effect).toBe("When this Digimon attacks,\ndraw 1.");
+    }
+  });
+
   it("parses a normal Digimon card end-to-end", () => {
     const c = parseFirst(FIXTURE_DIGIMON_BASE);
     expect(c).not.toBeNull();
