@@ -48,11 +48,14 @@ export const REFRESH_STAGES: RefreshStage[] = [
   {
     id: "text",
     // Order matters: the official EN site repairs what the community mirror
-    // got structurally wrong, and JP gets the final word.
+    // got structurally wrong, and JP gets the final word. The reconcile step
+    // runs last because it needs both sites' verdicts from this run — it
+    // removes the blocks they agree a card does not have (lib/official-blocks).
     scripts: [
       "scrape-digimon-metadata.ts",
       "scrape-digimon-cn.ts",
       "scrape-digimon-jp.ts",
+      "reconcile-effect-blocks.ts",
     ],
   },
   {

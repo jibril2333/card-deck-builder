@@ -238,7 +238,7 @@ feed, cards for the art probe and the two price scrapes, phases for the ones
 that are a single request plus a write (卡表, 卡包, 禁限). `tests/
 refresh-stages.test.ts` fails if a script in a stage has no `reportProgress`
 call and if it has no entry in `SCRIPT_LABELS`, which is what the panel shows
-after the stage name — 中/日文 is three scripts and the count restarts at each.
+after the stage name — 中/日文 is four scripts and the count restarts at each.
 
 Reports are forced (unthrottled) in the loops where one iteration is one
 network round trip; the throttle is for the two loops that run thousands of
@@ -700,20 +700,44 @@ may be デジモン or 数码宝贝).
   making it authoritative for all text blocks and it deleted four cards' real
   English text.
 - **digimoncard.io** — a wiki-derived mirror, the only source for sets neither
-  official site has published. It has ONE "second effect block" and routes it
-  by card type, so the same text lands in whichever slot that implies; it leaks
-  wiki markup and its own block labels into card text; and it puts a Dual
-  card's Option-side cost in `play_cost`.
+  official site has published. It has ONE unlabelled "second effect block",
+  which is a security effect or an inherited effect; `toCardRow` files it by
+  whether it opens with `[Security]`. It used to file it by card type, which
+  put 34 Tamers' and 4 Options' inherited effects in the security slot. It
+  also leaks wiki markup and its own block labels into card text, and puts a
+  Dual card's Option-side cost in `play_cost`.
 - **dtcgweb-api.digimoncard.cn** — Chinese text. Has no field for
   digivolve/DigiXros conditions, Dual halves or Link blocks, and inlines all of
   them into the effect bodies; `src/lib/scraper/digimon-cn.ts` splits them back
   out.
 
 `COALESCE(NULLIF(excluded.x, ''), x)` in the upserts exists so a source that
-CAN'T see a block never erases what another found. Be aware of the flip side:
-when the bad value comes from the mirror and the official block is legitimately
-empty, that guard makes the bad value permanent. Several rounds of bugs were
-exactly this.
+CAN'T see a block never erases what another found. The flip side is that no
+upsert ever removes a block: when the bad value comes from the mirror and the
+official block is legitimately empty, the guard keeps the bad value. Several
+rounds of bugs were exactly this, and on 2026-12-18 the audit found 132 such
+blocks.
+
+Removing them is a separate step, `scripts/reconcile-effect-blocks.ts`, the
+last script of the text stage. The EN and JP scrapers record which blocks each
+site printed for every card it returned (`official_blocks`), and the step
+clears a block on three kinds of evidence (`src/lib/official-blocks.ts`):
+
+- **placeholder** — the value is only a dash (`-`, `ー`), the EN site's way of
+  printing an empty block.
+- **unprinted** — both sites returned the card in this run and neither printed
+  the block.
+- **copy** — the JP site left the block empty and printed another block with
+  the same text (a Tamer's `[Security]` line also stored as its inherited
+  effect).
+
+Every rule needs evidence from the current run. A verdict older than 12 hours
+does not count, and a card a site did not return gives that site no vote. The
+EN site alone is never enough (it omits EX10-012's security effect), and
+neither is the JP site alone (it omits P-059's main effect). The 16 cases
+none of the rules can settle stay where they are and stay in the audit. More
+than 200 clears in one run is refused as a parser fault rather than a backlog.
+The cleared values show up in the changelog and the push like any other edit.
 
 ### Checking the data
 

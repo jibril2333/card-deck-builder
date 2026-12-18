@@ -174,9 +174,18 @@ function usableText(s: string | null | undefined): string {
 /** Map one API row onto our `cards` columns. */
 export function toCardRow(c: ApiCard): CardRow {
   const type = c.type ?? "";
-  // The API's `source_effect` is the second effect block, which means the
-  // INHERITED effect on Digimon-ish cards but the SECURITY effect on
-  // Option/Tamer cards — route it to the right column by card type.
+  // The API's `source_effect` is the second effect block: a security effect
+  // or an inherited effect, unlabelled. It used to be routed by card type —
+  // security on Options and Tamers, inherited on everything else — which is
+  // wrong exactly where it matters: 34 Tamers (BT12-088 …) and 4 Options
+  // carry an inherited effect, and Digimon such as AD1-017 carry a security
+  // effect. Each came out in the other slot, and the official sites, which
+  // leave the other slot empty, could never take it back out.
+  //
+  // The block names itself instead. A security effect is printed with the
+  // [Security] timing, and an inherited effect never opens with it: across
+  // the official text in production every security effect starts with it and
+  // no inherited effect does (2026-12-18).
   //
   // Dual (デジモン/オプション) is a third case: the second block is the whole
   // OPTION HALF of the card, not an inherited effect. It reads as one too
@@ -186,7 +195,6 @@ export function toCardRow(c: ApiCard): CardRow {
   // the closest true home; the official sites, which DO split the face out
   // properly, overwrite it with better text once they publish the set.
   const secondBlock = usableText(c.source_effect);
-  const isOptionOrTamer = type === "Option" || type === "Tamer";
   const isDual = type === "Dual";
   // Link cards hit the same wall from the other side: the second block is what
   // the card does while PLUGGED INTO another Digimon, which is a different
@@ -217,6 +225,7 @@ export function toCardRow(c: ApiCard): CardRow {
   // A labelled second block goes where its label says; only an UNlabelled one
   // falls through to being routed by card type.
   const unlabelledSecond = leakedSecond.slot ? "" : secondBlock;
+  const secondIsSecurity = /^\[Security\]/i.test(unlabelledSecond.trim());
   // "[Digivolve] Lv.X w/[…]: Cost N" lives in alt_effect (xros_req mirrors it).
   // It has also been seen carrying a Link condition appended after the
   // digivolve line, which then rendered as part of 进化条件 — a Link condition
@@ -275,12 +284,11 @@ export function toCardRow(c: ApiCard): CardRow {
     evolution_requirements: evoLine,
     main_effect: mainText,
     security_effect:
-      bySlot.security || (isOptionOrTamer ? unlabelledSecond : ""),
+      bySlot.security ||
+      (secondIsSecurity && !isDual && !isLink && !isOverflow ? unlabelledSecond : ""),
     inherited_effect:
       bySlot.inherited ||
-      (isOptionOrTamer || isDual || isLink || isOverflow
-        ? ""
-        : unlabelledSecond),
+      (secondIsSecurity || isDual || isLink || isOverflow ? "" : unlabelledSecond),
     special_rule: isOverflow ? secondBlock : "",
     dual_effect: isDual ? secondBlock : "",
     link_requirement: isLink ? linkLines[0].trim() : linkFromEvo,
