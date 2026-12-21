@@ -698,7 +698,13 @@ may be デジモン or 数码宝贝).
   calls all twelve of LM-027…038 (the Scramble and Memory Boost! cards)
   "Digimon" when they are Options. Do NOT treat its silence as fact — I tried
   making it authoritative for all text blocks and it deleted four cards' real
-  English text.
+  English text. Its parallel printings are the least reliable part of it: they
+  carry blocks the card does not have, sometimes another card's text entirely
+  (BT11-012's P1 is BT12-012), so `mergePrintings` takes this site's effect
+  blocks from the base printing only — the JP site's parallels, which fill
+  real gaps, are still used. It also labels a Lv.2 Digi-Egg's inherited effect
+  [Effect], and invents a main effect for P-059…061; both are corrected in
+  `mergePrintings` too.
 - **digimoncard.io** — a wiki-derived mirror, the only source for sets neither
   official site has published. It has ONE unlabelled "second effect block",
   which is a security effect or an inherited effect; `toCardRow` files it by
@@ -707,9 +713,9 @@ may be デジモン or 数码宝贝).
   also leaks wiki markup and its own block labels into card text, and puts a
   Dual card's Option-side cost in `play_cost`.
 - **dtcgweb-api.digimoncard.cn** — Chinese text. Has no field for
-  digivolve/DigiXros conditions, Dual halves or Link blocks, and inlines all of
-  them into the effect bodies; `src/lib/scraper/digimon-cn.ts` splits them back
-  out.
+  digivolve/DigiXros conditions, Dual halves, Link blocks or the Overflow rule,
+  and inlines all of them into the effect bodies;
+  `src/lib/scraper/digimon-cn.ts` splits them back out.
 
 `COALESCE(NULLIF(excluded.x, ''), x)` in the upserts exists so a source that
 CAN'T see a block never erases what another found. The flip side is that no
@@ -723,8 +729,8 @@ last script of the text stage. The EN and JP scrapers record which blocks each
 site printed for every card it returned (`official_blocks`), and the step
 clears a block on three kinds of evidence (`src/lib/official-blocks.ts`):
 
-- **placeholder** — the value is only a dash (`-`, `ー`), the EN site's way of
-  printing an empty block.
+- **placeholder** — the value has no words in it: a dash (`-`, `ー`), the EN
+  site's way of printing an empty block, or a bare number.
 - **unprinted** — both sites returned the card in this run and neither printed
   the block.
 - **copy** — the JP site left the block empty and printed another block with
@@ -734,10 +740,18 @@ clears a block on three kinds of evidence (`src/lib/official-blocks.ts`):
 Every rule needs evidence from the current run. A verdict older than 12 hours
 does not count, and a card a site did not return gives that site no vote. The
 EN site alone is never enough (it omits EX10-012's security effect), and
-neither is the JP site alone (it omits P-059's main effect). The 16 cases
-none of the rules can settle stay where they are and stay in the audit. More
-than 200 clears in one run is refused as a parser fault rather than a backlog.
-The cleared values show up in the changelog and the push like any other edit.
+neither is the JP site alone (it omits the Overflow rule printed on EX6-011 and
+EX6-028). More than 200 clears in one run is refused as a parser fault rather
+than a backlog. The cleared values show up in the changelog and the push like
+any other edit.
+
+A value the reconcile step clears must not come back the next night, or the
+step turns into a nightly loop that hides the source of the error. That is how
+it ran from 2026-12-19 to 12-22: the EN scrape wrote 36 blocks back — 27 from
+its parallel printings, 9 from mislabelled Digi-Eggs — and the step cleared
+them again, every night, with nothing in the changelog to show it. A repeat of the same count in the
+`[reconcile]` line of the container log is the sign — fix it where the value
+is parsed.
 
 ### Checking the data
 

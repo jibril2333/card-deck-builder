@@ -18,10 +18,15 @@
  *
  * The EN site cannot decide this alone: it omits blocks that exist (EX10-012's
  * security effect) and files the same text in two slots (BT19-019). The JP
- * site cannot either: it leaves out effects that exist (P-059's [When
- * Digivolving]). So each rule asks for the evidence it needs and no more —
- * see `planClears`. The 16 cases that none of them can settle (P-059's main
- * effect, EX6-011's Overflow rule, …) are left alone and stay in the audit.
+ * site cannot either: it leaves out blocks that are printed on the card
+ * (EX6-011's and EX6-028's Overflow rule — the other 81 Overflow cards have
+ * it). So each rule asks for the evidence it needs and no more — see
+ * `planClears`.
+ *
+ * The audit left 16 blocks no rule could settle. Checked against the card
+ * images on 2026-12-22, 14 were EN-site errors, now handled where the EN page
+ * is parsed (`mergePrintings` in scraper/digimon); the two Overflow rules
+ * above are correct and stay.
  *
  * What the sites printed is recorded per run by the two scrapers in
  * `official_blocks`; `scripts/reconcile-effect-blocks.ts` applies the plan at
@@ -61,14 +66,15 @@ export const UPSERT_OFFICIAL_BLOCKS_SQL = `
 `;
 
 /**
- * A block that says "there is nothing here". The EN site prints "-" for an
- * empty inherited effect, and "ー" on BT26; neither is card text in any
- * language.
+ * A block with no words in it, which is never card text in any language. The
+ * EN site prints "-" for an empty inherited effect and "ー" on BT26, and once
+ * a bare "6" as ST22-TOKEN02's [Link Effect] — a token with no Link blocks.
  */
 export function isPlaceholder(s: string | null | undefined): boolean {
   const v = (s ?? "").trim();
-  // \u30FC is the katakana long-vowel mark, \uFF0D the full-width hyphen.
-  return v !== "" && /^[-\u2010-\u2015\u30FC\uFF0D\s]+$/.test(v);
+  // \u30FC, the katakana long-vowel mark, is a letter to Unicode; alone it is
+  // a dash.
+  return v !== "" && !/\p{L}/u.test(v.replace(/\u30FC/g, ""));
 }
 
 const hasText = (s: string | null | undefined) =>

@@ -12,7 +12,7 @@ import * as cheerio from "cheerio";
 // `AnyNode` was a public re-export in older versions of cheerio. In 1.x
 // it has to be pulled from the underlying domhandler package directly.
 import type { AnyNode } from "domhandler";
-import { isPlaceholder } from "../official-blocks";
+import { isPlaceholder, type Slot } from "../official-blocks";
 
 export type ScrapedCard = {
   code: string;
@@ -102,6 +102,9 @@ export type LabelMap = {
   specialRule: string;
   /** Absolute prefix for relative image srcs. */
   imageBase: string;
+  /** Which site this is. The two render the same DOM but get different
+   *  things wrong, and `mergePrintings` corrects each one's own. */
+  site: "en" | "ja";
 };
 
 export const EN_LABELS: LabelMap = {
@@ -128,6 +131,7 @@ export const EN_LABELS: LabelMap = {
   linkEffect: "[Link Effect]",
   specialRule: "[Special Rule]",
   imageBase: "https://world.digimoncard.com",
+  site: "en",
 };
 
 export const JA_LABELS: LabelMap = {
@@ -154,6 +158,7 @@ export const JA_LABELS: LabelMap = {
   linkEffect: "[リンク中効果]",
   specialRule: "[特別ルール]",
   imageBase: "https://digimoncard.com",
+  site: "ja",
 };
 
 /**
@@ -424,6 +429,12 @@ export function parseCardBlock(
     dual_rule = effectByLabel($, $el, L.dualRule, true);
   }
 
+  // A text block with no words in it is the site saying "nothing here": "-"
+  // on EX6/EX8 and "ー" on BT26 (stored, they showed as a 进化元效果 reading
+  // "-" on 53 cards), and a bare "6" as ST22-TOKEN02's Link effect. Applied
+  // here rather than in effectByLabel, which also reads the Link DP number.
+  const text = (v: string | null) => (isPlaceholder(v) ? null : v);
+
   // Image
   let img = $el.find(".cardImg img").attr("src") ?? "";
   if (img.startsWith("../")) {
@@ -450,21 +461,21 @@ export function parseCardBlock(
     digi_types,
     evolution_cost,
     evolution_requirements,
-    main_effect,
-    security_effect,
-    inherited_effect,
-    source_effect,
+    main_effect: text(main_effect),
+    security_effect: text(security_effect),
+    inherited_effect: text(inherited_effect),
+    source_effect: text(source_effect),
     set_names,
     image_url: img,
     dual_name,
     dual_color,
     dual_cost,
-    dual_effect,
-    dual_rule,
+    dual_effect: text(dual_effect),
+    dual_rule: text(dual_rule),
     link_dp,
-    link_requirement,
-    link_effect,
-    special_rule,
+    link_requirement: text(link_requirement),
+    link_effect: text(link_effect),
+    special_rule: text(special_rule),
   };
 }
 
@@ -500,9 +511,7 @@ function effectByLabel(
       return false;
     }
   });
-  // "-" (EX6, EX8) and "ー" (BT26) are how the EN site prints an empty block.
-  // Stored, they showed as a 进化元效果 reading "-" on 53 cards.
-  return isPlaceholder(out) ? null : out;
+  return out;
 }
 
 /**
@@ -591,7 +600,7 @@ export function parseAll(
     }
     byCode.set(c.code, [...(byCode.get(c.code) ?? []), c]);
   });
-  return [...byCode.values()].map(mergePrintings);
+  return [...byCode.values()].map((ps) => mergePrintings(ps, labels.site));
 }
 
 /**
@@ -628,20 +637,35 @@ const MERGEABLE_NUMBERS = [
 /**
  * Collapse every printing of one card into a single row.
  *
- * The base print wins on identity (rarity, image), but any field it leaves
- * EMPTY is filled from a parallel. This is not tidiness — the official site
- * genuinely contradicts itself between printings of the same card. P-148 and
- * P-149 label their one text block [Security Effect] on the base print and
- * [Inherited Effect] on both parallels; taking the base print wholesale meant
- * a Digi-Egg with a security effect and an empty inherited slot, which is not
- * a thing that can exist.
+ * The base print wins on identity (rarity, image), and a field it leaves EMPTY
+ * may be filled from a parallel — the official sites contradict themselves
+ * between printings of one card, and the two sites do it differently, so how
+ * far a parallel is trusted depends on the site.
+ *
+ * The JP site: fully. Its parallels fill 7 gaps across the site (measured
+ * 2026-12-22), and they are worth having — BT20-101, EX6-029 and EX6-035 print
+ * their Overflow rule only on a parallel.
+ *
+ * The EN site: not for effect blocks. Its parallels filled 40, and 34 were
+ * wrong: a parallel carrying another card's text (BT11-012's P1 is BT12-012's
+ * inherited effect), or the base print's own text under a second label (a
+ * Tamer's [Security] line again as its inherited effect, a Digimon's inherited
+ * effect again as its security effect — 28 cards). The reconcile step cleared
+ * those every night and the next EN scrape wrote them back. Of the six that
+ * were right, five are Digi-Eggs whose label the fixes below correct anyway,
+ * and one is P-154's inherited ＜Blocker＞, which our row already holds and the
+ * JP site vouches for. Everything else a parallel can still fill: traits,
+ * attribute, digivolve lines.
  */
-export function mergePrintings(printings: ScrapedCard[]): ScrapedCard {
+export function mergePrintings(
+  printings: ScrapedCard[],
+  site: LabelMap["site"],
+): ScrapedCard {
   const base =
     printings.find((c) => !/_P\d+\.png$/i.test(c.image_url)) ?? printings[0];
-  if (printings.length === 1) return fixDigiEggSecurity(base);
   const merged: ScrapedCard = { ...base };
   for (const f of MERGEABLE_FIELDS) {
+    if (site === "en" && (EFFECT_BLOCKS as readonly string[]).includes(f)) continue;
     if (merged[f] != null && merged[f] !== "") continue;
     const found = printings.find((c) => c[f] != null && c[f] !== "");
     if (found) (merged[f] as string | null) = found[f] as string | null;
@@ -651,14 +675,69 @@ export function mergePrintings(printings: ScrapedCard[]): ScrapedCard {
     const found = printings.find((c) => c[f] != null);
     if (found) (merged[f] as number | null) = found[f] as number | null;
   }
-  return fixDigiEggSecurity(merged);
+  const card = fixDigiEggSecurity(merged);
+  return site === "en" ? fixEnSite(card) : card;
+}
+
+/** The text blocks the reconcile step decides about (lib/official-blocks). */
+const EFFECT_BLOCKS = [
+  "main_effect",
+  "security_effect",
+  "inherited_effect",
+  "link_requirement",
+  "link_effect",
+  "special_rule",
+  "dual_effect",
+] as const satisfies readonly Slot[];
+
+/**
+ * Blocks the EN site prints that the card does not have.
+ *
+ * Checked by eye against the card images, EN and JP, on 2026-12-22: each card
+ * prints an inherited effect and nothing else. The site's own parallel
+ * printing leaves the block out, and so does the JP site. Nothing in the data
+ * tells these apart from a real block that one parallel happens to omit — of
+ * the 11 base-only blocks on the EN site, 8 are real — so they are named here
+ * rather than inferred.
+ */
+const EN_PHANTOM_BLOCKS: Record<string, readonly Slot[]> = {
+  "P-059": ["main_effect"],
+  "P-060": ["main_effect"],
+  "P-061": ["main_effect"],
+};
+
+/**
+ * Corrections to the EN site's reading of a card.
+ *
+ * A Lv.2 Digi-Egg prints its text in the inherited-effect box, and the EN site
+ * labels it [Effect] on twelve of them (BT4-001…006, BT5-001…006); the JP site
+ * and the printed English card both say inherited. Only when the card has no
+ * inherited block of its own: EX9-005 is a Lv.2 egg with both, and EX2-007,
+ * a Digi-Egg with real main effects, has no level.
+ */
+function fixEnSite(c: ScrapedCard): ScrapedCard {
+  let out = c;
+  if (
+    out.card_type === "Digi-Egg" &&
+    out.level === 2 &&
+    out.main_effect &&
+    !out.inherited_effect
+  ) {
+    out = { ...out, inherited_effect: out.main_effect, main_effect: null };
+  }
+  const phantom = EN_PHANTOM_BLOCKS[out.code];
+  if (phantom) {
+    out = { ...out };
+    for (const slot of phantom) out[slot] = null;
+  }
+  return out;
 }
 
 /**
  * A Digi-Egg cannot have a security effect: it lives in the egg deck and never
  * enters the security stack. So when the site prints one — which it does, on
  * the base printings of P-148 and P-149 — it is the inherited effect wearing
- * the wrong label, and an inherited effect is the only kind a Digi-Egg has.
+ * the wrong label.
  */
 function fixDigiEggSecurity(c: ScrapedCard): ScrapedCard {
   if (c.card_type !== "Digi-Egg" || !c.security_effect) return c;

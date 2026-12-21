@@ -34,6 +34,7 @@ import {
   groupCnArt,
   splitCnDual,
   splitCnLink,
+  splitCnOverflow,
   splitCnRequirements,
   type CnArtRow,
 } from "../src/lib/scraper/digimon-cn";
@@ -247,6 +248,7 @@ async function main() {
         // A card is Dual or Link, never both, and both hide in the same field.
         const dual = splitCnDual(cleanEffect(c.envolutionEffect));
         const link = splitCnLink(dual.inherited);
+        const overflow = splitCnOverflow(link.inherited);
         upsert.run({
           code,
           lang: "zh",
@@ -261,7 +263,7 @@ async function main() {
           attribute: clean(c.attribute),
           effect_main: main,
           effect_2: cleanEffect(c.safeEffect),
-          effect_3: link.inherited,
+          effect_3: overflow.inherited,
           // `req` is what we peeled off the top of the effect body; the cost
           // line has its own field and was simply never read, so Chinese
           // readers got the ENGLISH digivolve cost via the display fallback.
@@ -272,8 +274,9 @@ async function main() {
           dual_rule: dual.dualRule,
           link_requirement: link.linkRequirement,
           link_effect: link.linkEffect,
-          // [特別ルール] has no counterpart in the CN feed at all.
-          special_rule: null,
+          // No field of its own in the feed; the Overflow rule is the one
+          // [特別ルール] the CN text carries, inside the inherited effect.
+          special_rule: overflow.specialRule,
           image_url: clean(c.imageCover),
         });
         if (link.linkDp !== null) fillLinkDp.run({ code, link_dp: link.linkDp });

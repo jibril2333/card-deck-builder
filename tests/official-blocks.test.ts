@@ -10,7 +10,7 @@ import {
 /**
  * Every case is a real card from the 2026-12-18 audit of production, as it
  * stood then. The point of the rules is as much what they leave alone (EX10-
- * 012, P-059) as what they clear.
+ * 012, EX6-011) as what they clear.
  */
 const verdicts = (
   en: Record<string, Slot[]>,
@@ -25,7 +25,7 @@ const cleared = (cards: CardBlocks[], v: ReturnType<typeof verdicts>) =>
 
 describe("isPlaceholder", () => {
   it("is a dash and nothing else", () => {
-    for (const s of ["-", "\u30FC", "－", " - ", "—"]) expect(isPlaceholder(s), s).toBe(true);
+    for (const s of ["-", "\u30FC", "－", " - ", "—", "6"]) expect(isPlaceholder(s), s).toBe(true);
     for (const s of ["", null, "-1000 DP", "[Your Turn] -", "ー thing"])
       expect(isPlaceholder(s), String(s)).toBe(false);
   });
@@ -112,16 +112,16 @@ describe("planClears", () => {
     expect(cleared([card], v)).toEqual([]);
   });
 
-  it("leaves a block only the EN site prints, when it is not a copy (P-059)", () => {
-    // The JP site's main-effect slot is empty for P-059, yet the effect is real.
+  it("leaves a block only the EN site prints, when it is not a copy (EX6-011)", () => {
+    // The JP site leaves out the Overflow rule printed on EX6-011 and EX6-028.
     const card = {
-      code: "P-059",
-      main_effect: "[When Digivolving] Trash the top 3 cards of your deck.",
-      inherited_effect: "[Your Turn] While you have a [Hiro Amano] …",
+      code: "EX6-011",
+      main_effect: "{Hand} [Counter] ＜Blast DNA Digivolve …＞",
+      special_rule: "＜Overflow (-5)＞ (As this card moves …, lose 5 memory.)",
     };
     const v = verdicts(
-      { "P-059": ["main_effect", "inherited_effect"] },
-      { "P-059": ["inherited_effect"] },
+      { "EX6-011": ["main_effect", "special_rule"] },
+      { "EX6-011": ["main_effect"] },
     );
     expect(cleared([card], v)).toEqual([]);
   });
