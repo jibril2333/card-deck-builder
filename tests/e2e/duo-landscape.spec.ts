@@ -145,3 +145,44 @@ test.describe("folded", () => {
     await expect(field(page)).toBeInViewport();
   });
 });
+
+/**
+ * Page zoom changes the size the browser reports: the unfolded screen is
+ * 827x509 at 115% and 761x468 at 125%, the outer one 792x490 at 75%. None of
+ * them may fall back to the panel from the bottom.
+ */
+test.describe("sideways at other zoom levels", () => {
+  for (const [width, height, form] of [
+    [1118, 688, "column"],
+    [827, 509, "column"],
+    [800, 492, "column"],
+    [792, 490, "right"],
+    [761, 468, "right"],
+    [699, 433, "right"],
+    [956, 390, "right"],
+  ] as const) {
+    test(`${width}x${height}: ${form}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/digimon");
+      if (form === "column") {
+        await expect(field(page)).toBeInViewport();
+        await expect(fab(page)).toBeHidden();
+        const filters = (await sheet(page).boundingBox())!;
+        const grid = (await page.locator(".card-grid").boundingBox())!;
+        expect(grid.x).toBeGreaterThanOrEqual(filters.x + filters.width);
+      } else {
+        await fab(page).click();
+        await expect
+          .poll(async () => {
+            const b = (await sheet(page).boundingBox())!;
+            return [Math.round(b.x + b.width), Math.round(b.y), Math.round(b.height)];
+          })
+          .toEqual([width, 0, height]);
+        expect((await sheet(page).boundingBox())!.x).toBeGreaterThan(width / 2);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(0);
+    });
+  }
+});

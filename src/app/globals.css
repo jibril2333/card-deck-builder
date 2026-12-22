@@ -23,11 +23,12 @@
  *
  * What lands here: phones either way up, and tablets in portrait. What does
  * not: an unfolded iPhone Duo in landscape, 951x585 — under 64rem, but wide
- * and tall enough for the column all the same (see `.filter-sheet`). The three
- * conditions are "not that": too narrow for it, too short for it, or upright.
+ * and tall enough for the column all the same (see `.filter-sheet`), and still
+ * so at 827x509, which is what the same screen reports with the page zoomed to
+ * 115%. The three conditions are "not that": too narrow, too short, or upright.
  */
 @custom-variant touch {
-  @media (pointer: coarse) and (max-width: 55.99rem),
+  @media (pointer: coarse) and (max-width: 49.99rem),
     (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem),
     (pointer: coarse) and (max-width: 63.99rem) and (orientation: portrait) {
     @slot;
@@ -301,8 +302,13 @@ body::before {
 /* A phone on its side — 844x390, or an iPhone Duo's outer screen at 594x368.
    Height is the scarce thing and width is not, so the panel comes in from the
    side: full height for the controls, and the results stay in view next to it.
-   From the bottom it had to cover 88% of the screen to be usable. */
-@media (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+   From the bottom it had to cover 88% of the screen to be usable.
+   Every landscape screen that does not get the column below is in here, so
+   that turning the phone sideways never brings the panel up from the bottom:
+   page zoom moves these sizes about, and a gap between the two rules is a gap
+   someone's zoom level falls into. */
+@media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
   .filter-sheet {
     --sheet-from: right;
     inset: 0 0 0 auto;
@@ -335,7 +341,7 @@ body::before {
    results move, because 585px is less than the filters are tall and the search
    box is the one control that must not scroll away. The offset is the sticky
    top bar (3.5rem and its border), which this width still has. */
-@media (pointer: coarse) and (min-width: 56rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
+@media (pointer: coarse) and (min-width: 50rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
   .filter-sheet {
     --sheet-from: initial;
     position: sticky;
@@ -382,8 +388,8 @@ body::before {
   }
 }
 /* 15rem leaves the results 643px: four 150px tiles and their gaps, with 7px
-   to spare. At 16rem it is three. */
-@media (pointer: coarse) and (min-width: 56rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
+   to spare. At 16rem it is three. From 50rem up there is room for three. */
+@media (pointer: coarse) and (min-width: 50rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
   .search-layout {
     grid-template-columns: 15rem minmax(0, 1fr);
     column-gap: 1.25rem;
