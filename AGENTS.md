@@ -822,6 +822,13 @@ dictionaries itself.
   (`getLocale` is `cache()`d per request).
 - Client components: `const { m, locale } = useI18n()`.
 
+A placeholder must not contain "card number", "カード番号" or any other name
+for a payment-card field. Safari's AutoFill classifies a field by its
+placeholder, and on an iPhone a field it takes for a credit-card number gets
+the password keyboard, which has no Chinese, Japanese or Korean input. The
+card search was in that state in Japanese and English from 2026-09-21 to
+2026-12-22. `tests/i18n-placeholder-autofill.test.ts` checks every placeholder.
+
 A `useEffect` that reads `m` lists it in the dependency array; the provider
 memoises the dictionary per language, so it re-runs on a language switch and
 not otherwise.

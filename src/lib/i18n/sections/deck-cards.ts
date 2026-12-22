@@ -98,7 +98,7 @@ export default section({
     removeOne: (name) => `${name} をデッキから 1 枚減らす`,
     addToDeck: (name) => `${name} をデッキに追加`,
     adjustments: "調整メモ",
-    adjustmentsPlaceholder: "カードを検索(名前かカード番号)して、どちらの欄に入れるか選択…",
+    adjustmentsPlaceholder: "カードを検索(名前か番号)して、どちらの欄に入れるか選択…",
     plusWant: "＋入れたい",
     minusWant: "－抜きたい",
     considerAdd: "入れる候補",

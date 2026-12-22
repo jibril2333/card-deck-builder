@@ -43,7 +43,7 @@ export default section({
   },
   ja: {
     keyword: "キーワード",
-    keywordPlaceholder: "カード名 / カード番号 · スペースで区切る",
+    keywordPlaceholder: "カード名 / 番号 · スペースで区切る",
     searchEffectsAndTraits: "効果と特徴も検索",
     searchEffectText: "効果テキストも検索",
     color: "色",
@@ -82,7 +82,7 @@ export default section({
   },
   en: {
     keyword: "Keyword",
-    keywordPlaceholder: "Name / card number · separate with spaces",
+    keywordPlaceholder: "Name / number · separate with spaces",
     searchEffectsAndTraits: "Also search effects and traits",
     searchEffectText: "Also search effect text",
     color: "Color",
