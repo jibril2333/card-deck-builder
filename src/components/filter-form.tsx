@@ -77,8 +77,8 @@ type Props = {
   sortOptions: { value: string; label: string }[];
 };
 
-export function FilterForm({ basePath, fields, sortOptions }: Props) {
-  const { m } = useI18n();
+/** Filters live in the URL: patch some keys, keep the rest, go to page one. */
+function useFilterNav(basePath: string) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -107,6 +107,52 @@ export function FilterForm({ basePath, fields, sortOptions }: Props) {
   function clearAll() {
     startTransition(() => router.push(basePath));
   }
+
+  return { nav, clearAll, isPending, searchParams };
+}
+
+/**
+ * The keyword on its own, for the top bar of a phone held sideways (see
+ * `.search-bar` in globals.css). Reads and writes the same query key as the
+ * field inside the panel, which that layout hides.
+ */
+export function KeywordBar({
+  basePath,
+  fields,
+  count,
+}: {
+  basePath: string;
+  fields: FilterField[];
+  /** The size of the result, where the page's own heading is hidden. */
+  count?: string;
+}) {
+  const { nav, searchParams } = useFilterNav(basePath);
+  const field = fields.find((f) => f.type === "search");
+  if (!field) return null;
+  return (
+    <>
+      <div className="flex-1 min-w-0">
+        <KeywordInput
+          id={`${field.key}-bar`}
+          field={field}
+          value={searchParams.get(field.key) ?? ""}
+          onCommit={(v) => nav({ [field.key]: v || undefined })}
+          className="h-9"
+          dismissOnEnter
+        />
+      </div>
+      {count ? (
+        <span className="shrink-0 text-xs text-[var(--color-muted-fg)] tabular-nums">
+          {count}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+export function FilterForm({ basePath, fields, sortOptions }: Props) {
+  const { m } = useI18n();
+  const { nav, clearAll, isPending, searchParams } = useFilterNav(basePath);
 
   const hasAny = [...searchParams.entries()].some(([k]) => k !== "page");
 
@@ -357,18 +403,21 @@ function parseList(v: string | null): string[] {
     .filter(Boolean);
 }
 
-function SearchField({
+function KeywordInput({
+  id,
   field,
   value,
   onCommit,
-  wide,
-  onWide,
+  className,
+  dismissOnEnter = false,
 }: {
+  id: string;
   field: Extract<FilterField, { type: "search" }>;
-  wide: boolean;
-  onWide: (on: boolean) => void;
   value: string;
   onCommit: (v: string) => void;
+  className: string;
+  /** Enter also puts the on-screen keyboard away, to show what was found. */
+  dismissOnEnter?: boolean;
 }) {
   const { m } = useI18n();
   // Don't navigate on the romaji an IME emits while composing — see
@@ -385,49 +434,81 @@ function SearchField({
   const local = q.local.q;
 
   return (
+    <div className="relative">
+      <Input
+        id={id}
+        name={field.key}
+        aria-label={field.label}
+        enterKeyHint="search"
+        placeholder={field.placeholder}
+        value={local}
+        onChange={(e) => q.set({ q: e.target.value })}
+        {...ime.bind}
+        onCompositionEnd={(e) => {
+          // Order matters: clear the composing flag first, then schedule —
+          // `set` refuses to start the timer while the flag is up. Browsers
+          // disagree about whether the last `input` lands before or after
+          // this, so take the value from the element.
+          ime.bind.onCompositionEnd(e);
+          q.set({ q: (e.currentTarget as HTMLInputElement).value });
+        }}
+        onKeyDown={(e) => {
+          // Enter while composing is the IME accepting a candidate, not the
+          // user submitting — `isComposing` is the only reliable signal,
+          // since some IMEs report keyCode 229 and others don't.
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            q.flush();
+            if (dismissOnEnter) e.currentTarget.blur();
+          }
+        }}
+        // Room for the × only while there is one: the placeholder needs it.
+        className={`${className} ${local ? "pr-7" : ""}`}
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
+        autoComplete="off"
+      />
+      {local ? (
+        <button
+          type="button"
+          onClick={() => q.flush({ q: "" })}
+          className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded hover:bg-[var(--color-muted)] text-[var(--color-muted-fg)] text-xs cursor-pointer flex items-center justify-center"
+          aria-label={m.filters.clear}
+        >
+          ×
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function SearchField({
+  field,
+  value,
+  onCommit,
+  wide,
+  onWide,
+}: {
+  field: Extract<FilterField, { type: "search" }>;
+  wide: boolean;
+  onWide: (on: boolean) => void;
+  value: string;
+  onCommit: (v: string) => void;
+}) {
+  const { m } = useI18n();
+  return (
     <div>
-      <FieldLabel>{field.label}</FieldLabel>
-      <div className="relative">
-        <Input
+      {/* Hidden where the top bar has it — see `.search-bar`. */}
+      <div className="sheet-keyword">
+        <FieldLabel>{field.label}</FieldLabel>
+        <KeywordInput
           id={field.key}
-          name={field.key}
-          placeholder={field.placeholder}
-          value={local}
-          onChange={(e) => q.set({ q: e.target.value })}
-          {...ime.bind}
-          onCompositionEnd={(e) => {
-            // Order matters: clear the composing flag first, then schedule —
-            // `set` refuses to start the timer while the flag is up. Browsers
-            // disagree about whether the last `input` lands before or after
-            // this, so take the value from the element.
-            ime.bind.onCompositionEnd(e);
-            q.set({ q: (e.currentTarget as HTMLInputElement).value });
-          }}
-          onKeyDown={(e) => {
-            // Enter while composing is the IME accepting a candidate, not the
-            // user submitting — `isComposing` is the only reliable signal,
-            // since some IMEs report keyCode 229 and others don't.
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              q.flush();
-            }
-          }}
-          className="h-8 text-xs pr-7"
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="off"
-          autoComplete="off"
+          field={field}
+          value={value}
+          onCommit={onCommit}
+          className="h-8 text-xs"
         />
-        {local ? (
-          <button
-            type="button"
-            onClick={() => q.flush({ q: "" })}
-            className="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded hover:bg-[var(--color-muted)] text-[var(--color-muted-fg)] text-xs cursor-pointer flex items-center justify-center"
-            aria-label={m.filters.clear}
-          >
-            ×
-          </button>
-        ) : null}
       </div>
 
       {field.wideKey ? (

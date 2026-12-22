@@ -245,8 +245,10 @@ export function SidebarBody({
           >
             ☰
           </button>
-          {brand}
-          <div className="ml-auto flex items-center gap-2">
+          {/* `topbar-rest` gives way to the search bar on a phone held
+              sideways (globals.css). The drawer has both of these too. */}
+          <div className="topbar-rest min-w-0">{brand}</div>
+          <div className="topbar-rest ml-auto flex items-center gap-2">
             <CardLangSwitcher />
           </div>
         </div>

@@ -21,9 +21,11 @@ import { useI18n } from "@/lib/i18n/client";
  *   · room for the column — it is just there, open, no control at all;
  *   · a mouse without the room (`narrow:`) — the old bar above the results,
  *     collapsed by default;
- *   · fingers without the room (`touch:`) — the sheet, from the bottom edge
- *     upright and from the right edge on a phone held sideways, where height is
- *     what there is least of.
+ *   · fingers without the room (`touch:`) — upright, the sheet from the bottom
+ *     edge, opened by the round button. Sideways, where height is what there is
+ *     least of, the keyword and the opener move into the site's top bar and
+ *     the rest comes in from the right, beside the results instead of over
+ *     them.
  *
  * Which one is on screen can change under an open panel: unfolding an iPhone
  * Duo turns the sheet into the column without a reload.
@@ -37,9 +39,12 @@ function sheetEdge(el: HTMLElement): "bottom" | "right" | null {
 
 export function FilterPanel({
   activeCount,
+  bar,
   children,
 }: {
   activeCount: number;
+  /** What the top bar of a phone held sideways shows beside the opener. */
+  bar: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { m } = useI18n();
@@ -48,8 +53,10 @@ export function FilterPanel({
 
   // Escape closes it, and the page behind stops scrolling while it is up —
   // otherwise a flick meant for the sheet's own list carries the results away
-  // underneath it. Only a sheet does this: under the bar the panel is part of
-  // the page, and locking the page would put its lower half out of reach.
+  // underneath it. Only the sheet that covers the results does this. Under the
+  // desktop bar the panel is part of the page, and locking the page would put
+  // its lower half out of reach; from the right the results stand beside it,
+  // there to be scrolled.
   //
   // A sheet that stops being one while open (the phone was unfolded) closes.
   // Left open it would hold the lock with nothing on screen to release it.
@@ -61,12 +68,17 @@ export function FilterPanel({
     if (!sheetEdge(el)) {
       return () => document.removeEventListener("keydown", onKey);
     }
+    const previous = document.body.style.overflow;
+    const lock = () => {
+      document.body.style.overflow =
+        sheetEdge(el) === "bottom" ? "hidden" : previous;
+    };
     const onResize = () => {
       if (!sheetEdge(el)) setOpen(false);
+      else lock();
     };
     window.addEventListener("resize", onResize);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lock();
     return () => {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
@@ -185,6 +197,29 @@ export function FilterPanel({
         <span className="text-[var(--color-muted-fg)]">{open ? "▲" : "▼"}</span>
       </button>
 
+      {/* A phone held sideways: the keyword and the opener, over the site's own
+          top bar. Always in the DOM and chosen by the stylesheet, so it is
+          there in the first paint. */}
+      <div className="search-bar">
+        {bar}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={m.filters.filter}
+          aria-expanded={open}
+          className={`shrink-0 h-9 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] text-sm flex items-center gap-1.5 cursor-pointer ${
+            open ? "text-[var(--color-accent)]" : ""
+          }`}
+        >
+          {m.filters.filter}
+          {activeCount > 0 ? (
+            <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-[10px] font-bold">
+              {activeCount}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
       {/* The opener. Bottom-right, thumb height, and it says how many filters
           are on — that count is the reason to open it. */}
       <button
@@ -192,7 +227,7 @@ export function FilterPanel({
         onClick={() => setOpen(true)}
         aria-label={m.filters.filter}
         aria-expanded={open}
-        className="hidden touch:flex fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 w-13 h-13 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-xl shadow-lg items-center justify-center cursor-pointer"
+        className="filter-fab hidden touch:flex fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 w-13 h-13 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-xl shadow-lg items-center justify-center cursor-pointer"
       >
         🔍
         {activeCount > 0 ? (
@@ -219,8 +254,8 @@ export function FilterPanel({
       >
         {/* The grab handle: it says the sheet came up from the bottom, and now
             it says the truth — drag it back down and it goes. The panel from
-            the side has none (see globals.css): its line of height is worth
-            more, and the results beside it are there to be tapped. */}
+            the side has none (see globals.css): the button that opened it is
+            still on screen and closes it. */}
         <div
           aria-hidden
           className="sheet-grip hidden touch:block mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-border)]"

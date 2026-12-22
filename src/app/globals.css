@@ -204,6 +204,21 @@ body::before {
   }
 }
 
+/* iOS draws a select's arrow in black whatever the colours around it, which on
+   this background is no arrow at all. The stroke is --color-muted-fg in sRGB: a
+   data URI cannot read a variable. */
+@media (pointer: coarse) {
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2391a0b1' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.75rem;
+    padding-right: 1.5rem;
+  }
+}
+
 ::selection {
   background: var(--color-accent);
   color: var(--color-accent-fg);
@@ -299,29 +314,74 @@ body::before {
   }
 }
 
+/* The keyword and the filter button in the top bar. Off everywhere but in the
+   form below. */
+.search-bar {
+  display: none;
+}
+
 /* A phone on its side — 844x390, or an iPhone Duo's outer screen at 594x368.
-   Height is the scarce thing and width is not, so the panel comes in from the
-   side: full height for the controls, and the results stay in view next to it.
-   From the bottom it had to cover 88% of the screen to be usable.
+   Height is the scarce thing and width is not. The keyword goes into the site's
+   top bar, which is there anyway, and the other filters come in from the right
+   next to the results, which give up the width and stay in use. Nothing covers
+   them, so there is nothing to dim, lock or tap away.
+
    Every landscape screen that does not get the column below is in here, so
    that turning the phone sideways never brings the panel up from the bottom:
    page zoom moves these sizes about, and a gap between the two rules is a gap
    someone's zoom level falls into. */
 @media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
   (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  /* Laid over the top bar, clear of the menu button (0.75rem + 2.25rem +
+     0.5rem). Full width all the same: Safari colours the strip above the page
+     from the fixed element it finds there. */
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 31;
+    height: 3.5rem;
+    padding-inline: 3.5rem 0.75rem;
+    pointer-events: none;
+  }
+  .search-bar > * {
+    pointer-events: auto;
+  }
+  body:has(.search-bar) .topbar-rest,
+  .sheet-keyword,
+  .filter-fab {
+    display: none;
+  }
+  /* The count is in the bar and the title says what the page plainly is. Kept
+     for a screen reader. */
+  .search-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .filter-sheet {
     --sheet-from: right;
-    inset: 0 0 0 auto;
-    /* Under half: at 594px two of the four tiles show whole beside it. */
+    /* Safari's address bar floats over the page here, and a panel that ends at
+       the viewport's edge ends in mid-air above it. This one runs on
+       underneath; the padding brings the last control back up. */
+    --sheet-under: 8rem;
+    inset: calc(3.5rem + 1px) 0 calc(-1 * var(--sheet-under)) auto;
+    /* Under half, so that two cards still fit beside it at 594px. */
     width: min(20rem, 49vw);
     max-height: none;
+    z-index: 29;
     overscroll-behavior: contain;
     border-top: 0;
     border-left: 1px solid var(--color-border);
-    border-radius: 1rem 0 0 1rem;
+    border-radius: 0;
     padding: 0.75rem calc(1rem + env(safe-area-inset-right))
-      calc(0.75rem + env(safe-area-inset-bottom)) 1rem;
-    box-shadow: -10px 0 36px rgb(0 0 0 / 0.35);
+      calc(var(--sheet-under) + 0.75rem + env(safe-area-inset-bottom)) 1rem;
+    box-shadow: none;
     transform: translateX(100%);
   }
   .filter-sheet[data-open] {
@@ -330,9 +390,19 @@ body::before {
   .sheet-grip {
     display: none;
   }
-  /* The results are meant to be read past the panel. */
+  /* Not merely invisible. Safari takes a full-screen layer touching the bottom
+     edge for a dimmed page, stops drawing the page under its address bar and
+     fills that strip with one colour: a fifth of the screen, cut off. */
   .filter-backdrop {
-    background: rgb(0 0 0 / 0.15);
+    display: none;
+  }
+
+  /* The same width as in `.filter-sheet`, which these are not inside. */
+  .search-layout:has(.filter-sheet[data-open]) {
+    padding-right: calc(min(20rem, 49vw) + 0.75rem);
+  }
+  .search-layout:has(.filter-sheet[data-open]) .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(8rem, 45%), 1fr));
   }
 }
 

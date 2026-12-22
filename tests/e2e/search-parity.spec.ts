@@ -18,7 +18,7 @@ const PAGES = [
 for (const { name, url } of PAGES) {
   test(`${name}: search box has the same affordances`, async ({ page }) => {
     await page.goto(url);
-    const box = page.locator('input[name="q"]');
+    const box = page.locator("#q");
     await box.waitFor();
 
     await expect(box).toHaveAttribute("placeholder", "名称 / 编号 · 空格分词");

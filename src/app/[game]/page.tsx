@@ -11,7 +11,7 @@ import {
   type SearchParamsRecord,
 } from "@/lib/search-params";
 import { CardThumb, type CardLite } from "@/components/card-thumb";
-import { FilterForm, type FilterField } from "@/components/filter-form";
+import { FilterForm, KeywordBar, type FilterField } from "@/components/filter-form";
 import { FilterPanel } from "@/components/filter-panel";
 import { ActiveFilters, type ChipSpec } from "@/components/active-filters";
 import * as digimon from "@/lib/db/digimon";
@@ -234,7 +234,16 @@ export default async function CardsPage({
     <>
       <main className="search-layout w-full px-4 sm:px-6">
         <aside>
-          <FilterPanel activeCount={countActiveFilters(sp)}>
+          <FilterPanel
+            activeCount={countActiveFilters(sp)}
+            bar={
+              <KeywordBar
+                basePath={`/${game}`}
+                fields={fields}
+                count={m.search.cards(total)}
+              />
+            }
+          >
             <FilterForm
               basePath={`/${game}`}
               fields={fields}
@@ -244,7 +253,7 @@ export default async function CardsPage({
         </aside>
 
         <section className="min-w-0">
-          <div className="flex items-baseline justify-between mb-3">
+          <div className="search-heading flex items-baseline justify-between mb-3">
             <h1 className="text-lg font-semibold">
               {m.search.title}{" "}
               <span className="text-[var(--color-muted-fg)] font-normal text-sm">

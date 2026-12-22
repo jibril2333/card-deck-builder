@@ -67,7 +67,7 @@ test.describe("a narrow window with a mouse", () => {
   test("keeps the filters out of the sheet, whatever the width", async ({
     page,
   }) => {
-    const search = page.getByPlaceholder("名称 / 编号 · 空格分词");
+    const search = page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词");
     const fab = page.getByRole("button", { name: "筛选", exact: true });
     const bar = page.getByRole("button", { name: /🔍 筛选/ });
 
@@ -119,7 +119,7 @@ test.describe("a tablet in landscape", () => {
     // asked.
     await page.goto("/digimon");
     expect(await sidebarShown(page)).not.toBe("none");
-    await expect(page.getByPlaceholder("名称 / 编号 · 空格分词")).toBeVisible();
+    await expect(page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "筛选", exact: true }),
     ).toBeHidden();

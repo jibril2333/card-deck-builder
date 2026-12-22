@@ -39,7 +39,7 @@ import {
   CollectionTile,
   type CollectionTileCard,
 } from "@/components/collection-tile";
-import { FilterForm, type FilterField } from "@/components/filter-form";
+import { FilterForm, KeywordBar, type FilterField } from "@/components/filter-form";
 import { FilterPanel } from "@/components/filter-panel";
 import { ActiveFilters, type ChipSpec } from "@/components/active-filters";
 import { requirePageUser } from "@/lib/auth/session";
@@ -260,7 +260,12 @@ export default async function CollectionPage({
           {/* Same sheet as the card browser — the filters here are the same
               wall of controls, and on a phone they were pushing the whole
               collection below the fold. */}
-          <FilterPanel activeCount={countActiveFilters(sp)}>
+          <FilterPanel
+            activeCount={countActiveFilters(sp)}
+            bar={
+              <KeywordBar basePath={`/${game}/collection`} fields={fields} />
+            }
+          >
             <FilterForm
               basePath={`/${game}/collection`}
               fields={fields}
