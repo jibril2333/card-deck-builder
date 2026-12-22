@@ -232,7 +232,7 @@ export default async function CardsPage({
 
   return (
     <>
-      <main className="w-full px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
+      <main className="search-layout w-full px-4 sm:px-6">
         <aside>
           <FilterPanel activeCount={countActiveFilters(sp)}>
             <FilterForm

@@ -21,10 +21,15 @@
  * landscape has fingers but also 1024px, which is enough for the column, and
  * it gets the desktop layout like any other wide screen.
  *
- * What lands here: phones either way up, and tablets in portrait.
+ * What lands here: phones either way up, and tablets in portrait. What does
+ * not: an unfolded iPhone Duo in landscape, 951x585 — under 64rem, but wide
+ * and tall enough for the column all the same (see `.filter-sheet`). The three
+ * conditions are "not that": too narrow for it, too short for it, or upright.
  */
 @custom-variant touch {
-  @media (pointer: coarse) and (max-width: 63.99rem) {
+  @media (pointer: coarse) and (max-width: 55.99rem),
+    (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem),
+    (pointer: coarse) and (max-width: 63.99rem) and (orientation: portrait) {
     @slot;
   }
 }
@@ -254,8 +259,13 @@ body::before {
   }
 }
 
+/* `--sheet-from` is the edge the panel slides in from, and it is how
+   filter-panel.tsx knows which form is on screen: which way a drag dismisses
+   it, and — when it is unset — that this is a column with nothing to dismiss.
+   The media queries stay here, in one place. */
 @media (pointer: coarse) and (max-width: 63.99rem) {
   .filter-sheet {
+    --sheet-from: bottom;
     position: fixed;
     inset-inline: 0;
     bottom: 0;
@@ -280,13 +290,107 @@ body::before {
   }
 }
 
-/* A phone on its side: 390px of height, and the sheet is competing with it.
-   Take more of the screen and give the padding back to the controls — there
-   is no room to spare vertically and plenty across. */
-@media (pointer: coarse) and (max-height: 30rem) {
+/* A very short screen held upright: take more of the height. */
+@media (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) {
   .filter-sheet {
     max-height: 88dvh;
     padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* A phone on its side — 844x390, or an iPhone Duo's outer screen at 594x368.
+   Height is the scarce thing and width is not, so the panel comes in from the
+   side: full height for the controls, and the results stay in view next to it.
+   From the bottom it had to cover 88% of the screen to be usable. */
+@media (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .filter-sheet {
+    --sheet-from: right;
+    inset: 0 0 0 auto;
+    /* Under half: at 594px two of the four tiles show whole beside it. */
+    width: min(20rem, 49vw);
+    max-height: none;
+    overscroll-behavior: contain;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 1rem 0 0 1rem;
+    padding: 0.75rem calc(1rem + env(safe-area-inset-right))
+      calc(0.75rem + env(safe-area-inset-bottom)) 1rem;
+    box-shadow: -10px 0 36px rgb(0 0 0 / 0.35);
+    transform: translateX(100%);
+  }
+  .filter-sheet[data-open] {
+    transform: translateX(0);
+  }
+  .sheet-grip {
+    display: none;
+  }
+  /* The results are meant to be read past the panel. */
+  .filter-backdrop {
+    background: rgb(0 0 0 / 0.15);
+  }
+}
+
+/* An iPhone Duo unfolded, in landscape (951x585): a touch screen under 64rem
+   with room for the column. It scrolls on its own and stays put while the
+   results move, because 585px is less than the filters are tall and the search
+   box is the one control that must not scroll away. The offset is the sticky
+   top bar (3.5rem and its border), which this width still has. */
+@media (pointer: coarse) and (min-width: 56rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .filter-sheet {
+    --sheet-from: initial;
+    position: sticky;
+    inset: auto;
+    top: calc(3.5rem + 1px);
+    z-index: auto;
+    max-height: calc(100dvh - 3.5rem - 1px);
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    /* The inline padding keeps focus rings from being cut by the scroller. */
+    padding: 1rem 0.25rem calc(1rem + env(safe-area-inset-bottom));
+    margin-inline: -0.25rem;
+    box-shadow: none;
+    transform: none;
+    visibility: visible;
+    transition: none;
+  }
+}
+
+/* The search page's two halves: filters, results. The filters take a column
+   where they are one, and no space at all where they are a sheet — an empty
+   first row still cost its gap, 24px of nothing above the title. */
+.search-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+@media (min-width: 64rem) {
+  .search-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+@media (pointer: coarse) and (max-width: 63.99rem) {
+  .search-layout {
+    row-gap: 0;
+  }
+}
+@media (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) {
+  .search-layout {
+    padding-block: 0.75rem;
+  }
+}
+/* 15rem leaves the results 643px: four 150px tiles and their gaps, with 7px
+   to spare. At 16rem it is three. */
+@media (pointer: coarse) and (min-width: 56rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .search-layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    column-gap: 1.25rem;
+    padding-block: 0;
+  }
+  .search-layout > section {
+    padding-block: 1rem;
   }
 }
 
