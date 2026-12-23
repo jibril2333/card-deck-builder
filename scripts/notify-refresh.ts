@@ -90,7 +90,8 @@ async function sendHealth(adminUrl: string): Promise<void> {
 }
 
 async function main() {
-  const adminUrl = `${process.env.CDB_PUBLIC_URL ?? "https://deck.example.com"}/digimon/admin`;
+  const siteUrl = (process.env.CDB_PUBLIC_URL ?? "").replace(/\/+$/, "");
+  const adminUrl = siteUrl && `${siteUrl}/digimon/admin`;
   const [kind, arg, a, b] = process.argv.slice(2);
 
   // Source health goes out on BOTH paths, and before the run's own result: a

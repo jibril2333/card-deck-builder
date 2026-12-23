@@ -33,7 +33,7 @@ now ~17 s.
   It reads `data.nosync/`, which is a working copy: the real data lives on the
   NAS. Nothing here serves anyone but you.
 - **Production is the NAS**, in Docker, behind the Cloudflare tunnel
-  (`deck.example.com`), reachable on the tailnet as `<NAS>:3001`.
+  reachable on the tailnet as `<NAS>:3001`.
   `docker-compose.nas.yml` is the only compose file.
 
 The Mac used to run production too — a container on 3001, a self-hosted GitHub

@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://deck.example.com/api/v1"
+      "url": "/api/v1"
     }
   ],
   "security": [
