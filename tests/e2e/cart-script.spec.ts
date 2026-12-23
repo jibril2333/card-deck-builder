@@ -76,5 +76,5 @@ test("a deck PAO can't fill says so instead of copying nothing", async ({
 
   await page.goto(`${deckUrl}?mode=purchase`);
   await page.getByRole("button", { name: /复制 PAO 加购脚本/ }).click();
-  await expect(page.getByText(/PAO 目前没有这副卡组缺的卡/)).toBeVisible();
+  await expect(page.getByText(/PAO 暂无此卡组所缺的卡/)).toBeVisible();
 });

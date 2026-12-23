@@ -263,7 +263,7 @@ async function RestrictionCard({ row, game }: { row: Row; game: string }) {
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-[10px] text-[var(--color-muted-fg)] p-2 text-center">
-            {m.restrictions.noImage}
+            {m.common.noImage}
           </div>
         )}
         {row.includes_parallel === 0 ? (
@@ -439,7 +439,7 @@ async function PairCard({
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-[10px] text-[var(--color-muted-fg)] p-2 text-center">
-            {m.restrictions.noImage}
+            {m.common.noImage}
           </div>
         )}
       </div>

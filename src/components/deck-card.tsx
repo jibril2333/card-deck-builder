@@ -445,10 +445,11 @@ function CardImage({
   none: boolean;
   missing: boolean;
 }) {
+  const { m } = useI18n();
   if (!src) {
     return (
       <div className="w-full h-full flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
-        no image
+        {m.common.noImage}
       </div>
     );
   }

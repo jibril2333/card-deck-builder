@@ -19,13 +19,13 @@ export default section({
     or: " 或 ",
     jogress: "联展进化",
     jogressNone: (conditions: string) =>
-      `联展进化:${conditions} —— 本卡组里没有能凑出来的组合`,
-    jogressSome: (n: number) => `联展进化:本卡组里有 ${n} 种组合`,
+      `联展进化:${conditions} —— 本卡组中没有可用的组合`,
+    jogressSome: (n: number) => `联展进化:本卡组中有 ${n} 种组合`,
     jogressShort: (n: number) => `联展 ${n}`,
     jogressPairs: "联展组合",
     cost: (n: number) => ` · 费用${n}`,
-    noPair: "这副卡组里没有能凑出这个条件的两张卡",
-    unsupported: "这个条件的写法还没支持,请看卡面",
+    noPair: "本卡组中没有满足该条件的两张卡",
+    unsupported: "暂不支持该条件,请查看卡面",
     words: {
       nameContains: (s) => `名称含「${s}」`,
       traits: (s) => `特征「${s}」`,

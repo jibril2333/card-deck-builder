@@ -44,7 +44,7 @@ export function CardImageGallery({
   if (!variants.length) {
     return (
       <div className="card-art card-thumb border border-[var(--color-border)] flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
-        no image
+        {m.common.noImage}
       </div>
     );
   }

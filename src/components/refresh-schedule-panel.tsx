@@ -85,9 +85,7 @@ export function RefreshSchedulePanel() {
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.error ?? msg.admin.saveFailed);
       setSchedule(j.schedule);
-      // The host recomputes the next run on its next tick (within 15 minutes),
-      // so don't pretend to know it here — say what actually happens.
-      setSaved(msg.admin.scheduleSaved);
+      setSaved(msg.admin.saved);
     } catch (e) {
       setError((e as Error).message);
     } finally {

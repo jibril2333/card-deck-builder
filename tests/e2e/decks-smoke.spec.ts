@@ -35,7 +35,7 @@ test("create deck → land on detail page → switch modes → delete", async ({
   ).toBeVisible();
 
   // 2. Fill the create-deck form and submit.
-  // Substring match: the full placeholder is "卡组名(留空也可以,可后改)…" and
+  // Substring match: the full placeholder is "卡组名(可选)…" and
   // has already been reworded once since this test was written.
   const nameInput = page.getByPlaceholder("卡组名");
   await nameInput.fill(deckName);

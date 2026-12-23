@@ -32,7 +32,7 @@ test("reloads itself instead of showing the error panel", async ({ page }) => {
 
   // Back on its feet: the grid is there and the panel never took over.
   await expect(page.locator(".card-grid > div").first()).toBeVisible();
-  await expect(page.getByText("这一页出错了")).toHaveCount(0);
+  await expect(page.getByText("页面出错")).toHaveCount(0);
   expect(
     await page.evaluate(() => sessionStorage.getItem("cdb:stale-build-reload")),
   ).not.toBeNull();

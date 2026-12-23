@@ -8,7 +8,7 @@ export default section({
     collapse: "收起",
     expandAll: (n: number) => `展开全部 ${n} 个卡组`,
     expandRest: (n: number) => `展开其余 ${n} 个卡组`,
-    lockedTitle: "这副卡组已锁定 —— 在卡组页解锁后才能改",
+    lockedTitle: "卡组已锁定,在卡组页解锁后可编辑",
     locked: "🔒 已锁定",
     // 「已有 <b>3</b> 张 · 卡组共 12 张」—— 中间的数字加粗。
     haveBefore: "已有 ",

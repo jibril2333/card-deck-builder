@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
 import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,7 @@ export function CollectionTile({
   restriction?: Restriction | null;
 }) {
   const router = useRouter();
+  const { m } = useI18n();
   const [pending, startTransition] = useTransition();
   const [optimisticQty, setOptimisticQty] = useOptimistic(
     quantity,
@@ -95,7 +97,7 @@ export function CollectionTile({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
-              no image
+              {m.common.noImage}
             </div>
           )}
           {qty > 0 ? (

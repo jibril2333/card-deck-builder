@@ -36,7 +36,7 @@ export default section({
     mergeImport: "合并导入",
     clearFirst: "先清空本站数据",
     cancel: "取消",
-    notAnExport: "这个文件不是本站导出的数据",
+    notAnExport: "此文件不是本站导出的数据",
     importFailed: "导入失败",
     importDone: "导入完成",
     counts: (c: Counts) =>
@@ -61,13 +61,13 @@ export default section({
         .filter(Boolean)
         .join(" · "),
     missingCards: (n: number) => `本站没有的卡 ${n}:`,
-    conflicts: (ids: string[]) => `属于别的账号,已跳过:${ids.join("、")}`,
+    conflicts: (ids: string[]) => `属于其他账号,已跳过:${ids.join("、")}`,
     loginFirst: "请先登录",
     notJson: "文件不是有效的 JSON",
-    notOurExport: "这不像是本站导出的数据文件",
+    notOurExport: "此文件不是本站导出的数据",
     newerVersion: (file: number, supported: number) =>
-      `文件版本 ${file} 比这个站点支持的 ${supported} 新,请先更新站点`,
-    importFailedUnchanged: "导入失败,数据没有改动",
+      `文件版本 ${file} 高于本站支持的 ${supported},请先更新站点`,
+    importFailedUnchanged: "导入失败,数据未改动",
   },
   ja: {
     passkeyHeading: "パスキーでのログイン",

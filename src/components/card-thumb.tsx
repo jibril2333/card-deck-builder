@@ -55,7 +55,7 @@ export async function CardThumb({
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
-            no image
+            {m.common.noImage}
           </div>
         )}
         {card.rarity ? (

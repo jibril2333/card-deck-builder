@@ -15,7 +15,6 @@ export default section({
     limited2: "制限 2",
     limited2Caption: "卡组中最多 2 张(含异画)",
     kinds: (n: number) => `${n} 种`,
-    noImage: "缺图",
     excludesParallelTitle: "本条限制不包括异画卡 — 异画各自按标准 4 张上限",
     excludesParallel: "不含异画",
     notInLibrary: "未在卡库中",
@@ -38,7 +37,6 @@ export default section({
     limited2: "制限 2",
     limited2Caption: "デッキに 2 枚まで(パラレル含む)",
     kinds: (n) => `${n} 種類`,
-    noImage: "画像なし",
     excludesParallelTitle: "この制限はパラレルを含みません — パラレルは通常どおり 4 枚まで",
     excludesParallel: "パラレル除く",
     notInLibrary: "カードデータにありません",
@@ -61,7 +59,6 @@ export default section({
     limited2: "Restricted to 2",
     limited2Caption: "at most 2 in a deck (alternate arts included)",
     kinds: (n) => `${n} ${n === 1 ? "card" : "cards"}`,
-    noImage: "No image",
     excludesParallelTitle:
       "This restriction excludes alternate arts — each of those keeps the standard limit of 4",
     excludesParallel: "base art only",

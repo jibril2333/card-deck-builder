@@ -227,11 +227,6 @@ export function RefreshCardsPanel() {
 
       {running ? <RunProgress status={status} /> : null}
       <SourceHealth status={status} />
-      {running ? (
-        <p className="text-xs text-[var(--color-muted-fg)]">
-          {m.admin.restartNote}
-        </p>
-      ) : null}
       {error ? <p className="text-xs text-red-500">{error}</p> : null}
     </div>
   );

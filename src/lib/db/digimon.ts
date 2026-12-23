@@ -389,7 +389,7 @@ export function updateDeckMeta(
     accent_color2?: string | null;
     /** Pack code from `card_sets`, or null to clear. See lib/deck-version. */
     version?: string | null;
-    /** Only ever set to null, by the 知道了 button on the info bar. */
+    /** Only ever set to null, by the 关闭 button on the info bar. */
     import_report?: string | null;
   },
 ): void {

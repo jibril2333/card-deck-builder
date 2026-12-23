@@ -92,7 +92,7 @@ test("offers this page's address as the link, and remembers another one", async 
 
   await link().fill("not an address");
   await panel(page).getByRole("button", { name: "保存" }).click();
-  await expect(panel(page).getByText("跳转网址格式不对")).toBeVisible();
+  await expect(panel(page).getByText("跳转网址格式错误")).toBeVisible();
   expect(JSON.parse(fs.readFileSync(file, "utf8")).siteUrl).toBe("");
 });
 

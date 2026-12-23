@@ -51,5 +51,5 @@ test("marks the affected deck in the deck list", async ({ page }) => {
 
   // The other dot is a different problem and reads differently: this deck is
   // 4 cards long, so it is also unfinished.
-  await expect(tile.getByRole("img", { name: "缺卡" })).toBeVisible();
+  await expect(tile.getByRole("img", { name: "未完成" })).toBeVisible();
 });

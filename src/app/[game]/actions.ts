@@ -256,7 +256,7 @@ export const setDeckGroupsAction = formAction(
   },
 );
 
-/** Dismiss a deck's import report — the 知道了 button on its info bar. */
+/** Dismiss a deck's import report — the 关闭 button on its info bar. */
 export const clearImportReportAction = formAction(
   { deck_id: field.id },
   async ({ me, game, input }) => {
