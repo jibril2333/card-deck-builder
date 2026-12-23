@@ -1,21 +1,11 @@
 name: Build image (GHCR)
 
-# Builds the image on GitHub's own runners — one job per architecture, each on
-# a machine of that architecture — and publishes a multi-arch tag to GHCR, so a
-# machine that is NOT this Mac (the TrueNAS box, an Apple Silicon laptop) can
-# run the app by pulling rather than by building.
+# Checks the code, builds the image, publishes it to GHCR and has the NAS take
+# it. Runs on every push to main; a change to .md files alone builds nothing.
 #
-# SECURITY, and the reason this is not simply "another self-hosted runner":
-# the repo is public. deploy.yml already runs on a self-hosted runner, and is
-# safe only because `push` to main is owner-only (see its header). Putting a
-# second self-hosted runner on the NAS would make every workflow change a
-# potential foothold on the box that holds the household's storage. Here the
-# NAS never executes anything from this repo — it pulls an image. The blast
-# radius stays inside GitHub's runner.
-#
-# Runs on every push to main, so the NAS deployment tracks the repo the same
-# way the Mac one does. Documentation-only commits are skipped — the image
-# wouldn't differ.
+# SECURITY: every job runs on GitHub's own runners. The repo is public, and a
+# self-hosted runner executes whatever a workflow says on the machine it is
+# installed on. The NAS executes nothing from this repo; it pulls an image.
 on:
   push:
     branches: [main]
@@ -50,23 +40,14 @@ env:
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
-  # The gate. Runs beside the two build jobs rather than in front of them —
-  # the halves are pushed BY DIGEST and are not the image anyone pulls, so
-  # there is nothing to undo if this fails; `merge`, which creates the tag
-  # people actually pull, is what waits for it. Costs no wall time when green
-  # and publishes nothing when red.
-  #
-  # Everything that can fail on a machine that is not the author's Mac:
-  # lint, types, the unit suite, and the browser suite (which builds the app
-  # and drives it against seeded throwaway databases). Until this existed the
-  # whole suite had only ever run on one laptop.
-  test:
-    # Pinned, not ubuntu-latest: when latest moved to 26.04 (2026-12),
-    # `playwright install --with-deps` refused it — "Playwright does not support
-    # chromium on ubuntu26.04-x64" — and every push stopped deploying. Move this
-    # forward together with a Playwright release that supports the new image.
+  # The gate, in two jobs: `check` for everything quick, `e2e` for the browser
+  # suite. They run beside the build jobs rather than in front of them — the
+  # halves are pushed BY DIGEST and are not the image anyone pulls, so there is
+  # nothing to undo if a check fails; `merge`, which creates the tag people
+  # actually pull, is what waits.
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,13 +57,46 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx eslint src scripts tests
-      # Dead code: unused files, exports, and dependencies. The pass that made
-      # this green removed 39 exports and three packages; without a gate it
-      # grows back.
+      - run: npm run lint
+      # Dead code: unused files, exports, and dependencies.
       - run: npx knip
       - run: npx tsc --noEmit
       - run: npx vitest run
+
+  # The browser suite builds the app and drives it against seeded throwaway
+  # databases, one spec after another. Split across three runners, each with a
+  # build and databases of its own.
+  e2e:
+    # Pinned, not ubuntu-latest: Playwright refuses a release it does not know
+    # yet, and then nothing deploys. Move this forward together with a
+    # Playwright version that supports the new image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The system packages below come from an Ubuntu mirror that usually takes
+      # twenty seconds and sometimes seven minutes. apt keeps its downloads in a
+      # cached directory and fetches only what is missing or newer.
+      - id: week
+        run: echo "is=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-cache
+          key: apt-ubuntu-24.04-${{ steps.week.outputs.is }}
+          restore-keys: apt-ubuntu-24.04-
+      - name: Have apt use the cached directory
+        run: |
+          mkdir -p ~/apt-cache/partial
+          printf 'Dir::Cache::archives "%s";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-cache" \
+            | sudo tee /etc/apt/apt.conf.d/99-cache
       # Chromium only: the suite pins one browser, and installing three would
       # be two minutes spent on engines nothing is asserted against.
       - run: npx playwright install --with-deps chromium
@@ -90,25 +104,25 @@ jobs:
       # card name in a fallback face with different metrics, and the layout
       # assertions measure something no user will ever see.
       - run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-      - run: npx playwright test
+      - name: Leave the directory readable for the cache
+        run: |
+          sudo apt-get autoclean -y
+          sudo rm -rf ~/apt-cache/partial ~/apt-cache/lock
+          sudo chown -R "$USER" ~/apt-cache
+          du -sh ~/apt-cache
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
 
-  # Each architecture on a machine of that architecture. The previous shape —
-  # one x86 runner building both halves through QEMU — took 9 to 13 minutes,
-  # nearly all of it emulating arm64 while `npm ci` compiled better-sqlite3
-  # from source because no prebuilt binary matches an emulated target.
-  #
-  # GitHub's arm64 runners are free for public repositories, which is why this
-  # doesn't need a self-hosted machine: the Mac could build arm64 natively too,
-  # but it's the machine this whole exercise is trying to stop depending on,
-  # and it has to be awake.
+  # Each architecture on a machine of that architecture: emulating arm64 on x86
+  # takes three times as long, because `npm ci` then compiles better-sqlite3
+  # from source.
   build:
     # Not on pull requests: pushing by digest needs a writable GHCR token,
     # which a fork's PR does not get, and an image built from an unmerged
@@ -174,7 +188,7 @@ jobs:
 
   # The tag people actually pull points at a manifest LIST naming both digests.
   merge:
-    needs: [build, test]
+    needs: [build, check, e2e]
     # Only main gets the tag people pull. A manual dispatch from a branch is
     # for running the gate and proving the image still builds — it must not be
     # able to point `latest` at a branch, which is what watchtower deploys.
@@ -214,15 +228,15 @@ jobs:
   # Why Tailscale rather than a public webhook: the NAS has no inbound exposure
   # and this doesn't add any. The runner joins the tailnet as an EPHEMERAL,
   # TAGGED node for the length of the job and disappears; ACLs decide what
+  # tag:ci may reach, so the blast radius is one port on one host rather than
+  # "the internet can ask my NAS to do things".
+  #
   # The NAS's name comes from `secrets.NAS_HOST` when it exists, and only falls
   # back to `vars.NAS_HOST`. Not a security control — it is a tailnet name,
   # useless to anyone not on the tailnet — but this repo is PUBLIC, which makes
   # its workflow LOGS public, and GitHub renders a variable into the script it
   # echoes ( `[ -n "truenas" ]` ) while masking a secret ( `***` ). No reason
   # to publish the name of a machine in someone's house.
-  #
-  # tag:ci may reach, so the blast radius is one port on one host rather than
-  # "the internet can ask my NAS to do things".
   #
   # Why not SSH: the call below is the whole capability — "pull the labelled
   # images and recreate them". CI never gets a shell on the box, and the Docker
