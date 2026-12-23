@@ -7,9 +7,16 @@ import {
   findInvite,
   findUserByEmail,
   redeemInvite,
+  setPassword,
   verifyPassword,
 } from "./repo";
-import { clearSessionCookie, setSessionCookie } from "./session";
+import {
+  clearSessionCookie,
+  currentSessionToken,
+  requireUser,
+  setSessionCookie,
+} from "./session";
+import { MIN_PASSWORD } from "./types";
 import {
   checkLogin,
   waitMinutes,
@@ -36,7 +43,7 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
   if (!email || !email.includes("@")) {
     return { ok: false, error: m.auth.invalidEmail };
   }
-  if (!password || password.length < 8) {
+  if (!password || password.length < MIN_PASSWORD) {
     return { ok: false, error: m.auth.passwordTooShort };
   }
   if (!displayName) {
@@ -111,6 +118,38 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
   }
   recordSuccess(keys);
   await setSessionCookie(user.id);
+  return { ok: true };
+}
+
+/**
+ * Change the signed-in account's password, given the one in force.
+ *
+ * A wrong current password counts as a failed login and is limited with them:
+ * otherwise an open session would be a way to guess it without a limit.
+ */
+export async function changePasswordAction(input: {
+  current: string;
+  next: string;
+}): Promise<AuthResult> {
+  const me = await requireUser();
+  const m = await getMessages();
+  if (input.next.length < MIN_PASSWORD) {
+    return { ok: false, error: m.auth.passwordTooShort };
+  }
+  const keys = { email: me.email, address: await clientAddress() };
+  const gate = checkLogin(keys);
+  if (!gate.allowed) {
+    return {
+      ok: false,
+      error: m.auth.tooManyAttempts(waitMinutes(gate.retryAfterMs)),
+    };
+  }
+  if (!(await verifyPassword(me.email, input.current))) {
+    recordFailure(keys);
+    return { ok: false, error: m.account.wrongCurrentPassword };
+  }
+  recordSuccess(keys);
+  await setPassword(me.id, input.next, await currentSessionToken());
   return { ok: true };
 }
 

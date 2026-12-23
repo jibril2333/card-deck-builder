@@ -54,7 +54,7 @@ docker run -d --name card-deck-builder --init --restart unless-stopped \
   │ 已创建管理员账号(仅此一次)
   │   邮箱:admin@localhost
   │   密码:xxxxxxxxxxxxxxxx
-  │ 此密码不会再次显示,请妥善保存。
+  │ 此密码不会再次显示,登录后可在「设置」中修改。
   └─────────────────────────────────────────────
 ```
 
@@ -67,6 +67,15 @@ docker exec card-deck-builder node /app/scripts-dist/invite.js --base https://de
 ```
 
 `CDB_ADMIN_EMAILS` 中的邮箱注册后即为管理员。更新、通知、备份等设置只对管理员显示。
+
+### 忘记密码
+
+用 Passkey 登录后,可在「设置 → 修改密码」中设置新密码,不需要填写当前密码。没有 Passkey 时,由管理员
+在主机上重置,新密码只显示一次:
+
+```bash
+docker exec card-deck-builder node /app/scripts-dist/reset-password.js <邮箱>
+```
 
 ### 显示在 Homepage 上
 

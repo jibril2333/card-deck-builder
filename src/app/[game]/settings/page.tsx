@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { isAdmin } from "@/lib/auth/admin";
 import { listCredentialsForUser } from "@/lib/auth/webauthn";
 import { PasskeySection } from "@/app/account/passkey-section";
+import { PasswordSection } from "@/app/account/password-section";
 import { DataSection } from "@/app/account/data-section";
 import { summarizeUserData } from "@/lib/db/user-transfer";
 import { RefreshCardsPanel } from "@/components/refresh-cards-panel";
@@ -40,6 +41,7 @@ export default async function SettingsPage({
   // and the page shouldn't advertise what it would contain.
   if (!me) notFound();
   const admin = await isAdmin();
+  const passkeys = listCredentialsForUser(me.id);
 
   return (
     <main className="w-full mx-auto max-w-3xl px-4 sm:px-6 py-6 space-y-4">
@@ -60,8 +62,9 @@ export default async function SettingsPage({
         </>
       ) : null}
 
+      <PasswordSection email={me.email} hasPasskey={passkeys.length > 0} />
       <PasskeySection
-        credentials={listCredentialsForUser(me.id).map((c) => ({
+        credentials={passkeys.map((c) => ({
           id: c.id,
           label: c.label || "Passkey",
           created_at: c.created_at,

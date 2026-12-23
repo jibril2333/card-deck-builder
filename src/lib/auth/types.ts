@@ -42,3 +42,6 @@ export function sessionCookieSecure(
   if (env.CDB_INSECURE_COOKIES === "1") return false;
   return env.NODE_ENV === "production";
 }
+
+/** The same rule wherever a password is chosen. */
+export const MIN_PASSWORD = 8;

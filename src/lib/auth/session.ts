@@ -63,6 +63,11 @@ export async function getCurrentUser(): Promise<User | null> {
   return findUserById(session.user_id);
 }
 
+/** The session this request came with, to spare it when the others are ended. */
+export async function currentSessionToken(): Promise<string | null> {
+  return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
+}
+
 /**
  * Same as getCurrentUser() but throws if the request is unauthenticated.
  * Use in Server Actions where the operation must have an owner.

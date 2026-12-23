@@ -1,4 +1,4 @@
-/** 设置页的账号部分:Passkey 与数据搬运。 */
+/** 设置页的账号部分:密码、Passkey 与数据搬运。 */
 import { section } from "../define";
 
 type Counts = {
@@ -14,6 +14,13 @@ const plural = (n: number, one: string, many: string) =>
 
 export default section({
   zh: {
+    passwordHeading: "修改密码",
+    currentPassword: "当前密码",
+    newPassword: "新密码",
+    saveWithPasskey: "🔑 使用 Passkey 保存",
+    passwordChanged: "密码已修改,其他设备已退出登录",
+    wrongCurrentPassword: "当前密码错误。",
+    passkeyOfAnother: "此 Passkey 不属于当前账号",
     passkeyHeading: "Passkey 登录",
     nameOptional: "名称(可选)",
     passkeyNamePlaceholder: "如:Mac Touch ID / iPhone",
@@ -70,6 +77,13 @@ export default section({
     importFailedUnchanged: "导入失败,数据未改动",
   },
   ja: {
+    passwordHeading: "パスワードの変更",
+    currentPassword: "現在のパスワード",
+    newPassword: "新しいパスワード",
+    saveWithPasskey: "🔑 パスキーで保存",
+    passwordChanged: "パスワードを変更しました。他のデバイスはログアウトされました",
+    wrongCurrentPassword: "現在のパスワードが正しくありません。",
+    passkeyOfAnother: "このパスキーは現在のアカウントのものではありません",
     passkeyHeading: "パスキーでのログイン",
     nameOptional: "名前(任意)",
     passkeyNamePlaceholder: "例:Mac Touch ID / iPhone",
@@ -126,6 +140,13 @@ export default section({
     importFailedUnchanged: "インポートに失敗しました。データは変更されていません",
   },
   en: {
+    passwordHeading: "Change password",
+    currentPassword: "Current password",
+    newPassword: "New password",
+    saveWithPasskey: "🔑 Save with a passkey",
+    passwordChanged: "Password changed. Other devices have been signed out",
+    wrongCurrentPassword: "The current password is incorrect.",
+    passkeyOfAnother: "This passkey belongs to another account",
     passkeyHeading: "Passkey login",
     nameOptional: "Name (optional)",
     passkeyNamePlaceholder: "e.g. Mac Touch ID / iPhone",

@@ -286,7 +286,11 @@ export async function finishRegistration(input: {
 // Authentication ceremony
 // ────────────────────────────────────────────────────────────────────────
 
-export async function beginAuthentication(rpID: string): Promise<{
+export async function beginAuthentication(
+  rpID: string,
+  /** Offer only this account's passkeys — for someone already signed in. */
+  onlyUserId?: string,
+): Promise<{
   challengeId: string;
   options: PublicKeyCredentialRequestOptionsJSON;
 }> {
@@ -296,6 +300,14 @@ export async function beginAuthentication(rpID: string): Promise<{
   const options = await generateAuthenticationOptions({
     rpID,
     userVerification: USER_VERIFICATION,
+    allowCredentials: onlyUserId
+      ? listCredentialsForUser(onlyUserId).map((c) => ({
+          id: c.credential_id,
+          transports: c.transports
+            ? (c.transports.split(",") as AuthenticatorTransport[])
+            : undefined,
+        }))
+      : undefined,
   });
   const challengeId = storeChallenge(null, "authenticate", options.challenge);
   return { challengeId, options };
