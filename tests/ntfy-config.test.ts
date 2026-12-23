@@ -18,6 +18,7 @@ describe("parseNtfyConfig", () => {
       url: "https://ntfy.example.com",
       topic: "dcg",
       token: "tk_abc",
+      priceDrops: true,
     });
   });
 
@@ -61,12 +62,20 @@ describe("parseNtfyConfig", () => {
   });
 });
 
+describe("priceDrops", () => {
+  it("is on for a file saved before the setting existed, and stays off", () => {
+    expect(parseNtfyConfig({ url: "https://a.test" }).priceDrops).toBe(true);
+    expect(parseNtfyConfig({ priceDrops: false }).priceDrops).toBe(false);
+  });
+});
+
 describe("ntfyReady", () => {
   const full = {
     enabled: true,
     url: "https://a.test",
     topic: "dcg",
     token: "tk_x",
+    priceDrops: true,
   };
   it("needs all four", () => {
     expect(ntfyReady(full)).toBe(true);

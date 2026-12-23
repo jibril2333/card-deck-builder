@@ -9,6 +9,7 @@ import { BackLink } from "@/components/back-link";
 import { CardImageGallery } from "@/components/card-image-gallery";
 import { CardPriceInput } from "@/components/card-price-input";
 import { EffectText } from "@/components/effect-text";
+import { PriceTrend } from "@/components/price-trend";
 import { EvolutionCost, parseEvolutionCost } from "@/components/evolution-cost";
 import { CardRulings } from "@/components/card-rulings";
 import {
@@ -20,6 +21,7 @@ import {
 } from "@/lib/cards/digimon-fields";
 import { getCurrentUser } from "@/lib/auth/session";
 import * as digimon from "@/lib/db/digimon";
+import { buildTrend, type Trend } from "@/lib/price-trend";
 import { SHOPS, shopSearchUrl, type ShopId } from "@/lib/shops";
 import { getMessages } from "@/lib/i18n/server";
 
@@ -104,6 +106,13 @@ export default async function CardPage({
     base: paoPrices.get(`${card.id}|base`) ?? null,
     parallel: paoPrices.get(`${card.id}|parallel`) ?? null,
   };
+  const history = digimon.getPriceHistory(card.id);
+  const trendOf = (kind: "base" | "parallel") =>
+    buildTrend(
+      history.points.filter((p) => p.variant_type === kind),
+      (source) => history.seen.get(`${source}|${kind}`),
+    ) ?? undefined;
+  const trends = { base: trendOf("base"), parallel: trendOf("parallel") };
   // What the reader's own shelf holds. Null for anon — nobody's shelf.
   const owned = me ? digimon.getCardOwnership(meId, card.id) : null;
   return (
@@ -118,6 +127,7 @@ export default async function CardPage({
         price={digimon.getCardPrice(meId, card.id)}
         marketListings={listings}
         pao={pao}
+        trends={trends}
         rulings={digimon.getCardRulings(card.code)}
         owned={owned}
         readonly={!me}
@@ -460,6 +470,7 @@ async function DigimonDetail({
   price,
   marketListings,
   pao,
+  trends,
   rulings,
   owned,
   readonly,
@@ -489,6 +500,8 @@ async function DigimonDetail({
     base: digimon.ExternalPrice | null;
     parallel: digimon.ExternalPrice | null;
   };
+  /** What the shops charged over time, once there are two days of it. */
+  trends: { base?: Trend; parallel?: Trend };
   /** The reader's own copies of this card; null when nobody is signed in. */
   owned: { total: number; byVariant: { variant: string; quantity: number }[] } | null;
   /** Anon viewer: hide the editable price input + the AddToDeck widget. */
@@ -602,6 +615,7 @@ async function DigimonDetail({
       <div className="card-side rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 space-y-3">
         <MarketListingsBlock listings={marketListings} code={card.code} />
         <PaoPriceBlock pao={pao} code={card.code} />
+        {trends.base || trends.parallel ? <PriceTrend trends={trends} /> : null}
         {readonly ? (
           price != null ? (
             <div className="flex items-center justify-between gap-2 text-xs">

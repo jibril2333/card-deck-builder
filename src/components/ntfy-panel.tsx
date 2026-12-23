@@ -10,6 +10,7 @@ type View = {
   tokenSet: boolean;
   tokenHint: string;
   ready: boolean;
+  priceDrops: boolean;
 };
 
 /**
@@ -31,6 +32,7 @@ export function NtfyPanel() {
   const [topic, setTopic] = useState("");
   const [token, setToken] = useState("");
   const [enabled, setEnabled] = useState(false);
+  const [priceDrops, setPriceDrops] = useState(true);
   /** True while replacing a saved token — see the token field below. */
   const [editingToken, setEditingToken] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -58,6 +60,7 @@ export function NtfyPanel() {
     setUrl(v.url);
     setTopic(v.topic);
     setEnabled(v.enabled);
+    setPriceDrops(v.priceDrops);
     setToken("");
     setEditingToken(false);
     setDirty(false);
@@ -78,7 +81,7 @@ export function NtfyPanel() {
       const r = await fetch("/api/admin/ntfy", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled, url, topic, token }),
+        body: JSON.stringify({ enabled, url, topic, token, priceDrops }),
       });
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.error ?? m.admin.saveFailed);
@@ -131,6 +134,19 @@ export function NtfyPanel() {
               onChange={(e) => edit(setEnabled)(e.target.checked)}
             />
             {m.admin.enable}
+          </label>
+          <label
+            className={`flex items-center gap-2 text-sm w-fit ${
+              enabled ? "cursor-pointer" : "opacity-50"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={priceDrops}
+              disabled={!enabled}
+              onChange={(e) => edit(setPriceDrops)(e.target.checked)}
+            />
+            {m.admin.priceDrops}
           </label>
 
           <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">

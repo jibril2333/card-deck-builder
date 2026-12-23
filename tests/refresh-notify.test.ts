@@ -5,10 +5,13 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
 import {
   buildFailureNotification,
+  buildPriceDropNotification,
   buildRefreshNotification,
 } from "@/lib/refresh-notify";
+import { seedDigimonDb, seedUserDb } from "./e2e/fixtures/seed";
 
 const ADMIN = "https://example.test/digimon/admin";
 const opts = { adminUrl: ADMIN };
@@ -76,6 +79,39 @@ describe("buildRefreshNotification", () => {
     expect(note.body).toContain("其后的阶段未运行");
     // The daemon writes the live database; nothing is thrown away on failure.
     expect(note.body).not.toContain("没有被改动");
+  });
+});
+
+describe("buildPriceDropNotification", () => {
+  const site = { siteUrl: "https://example.test" };
+  const drop = (n: number) => ({
+    code: `BT1-0${10 + n}`,
+    name: "奥米加兽",
+    shop: "PAO",
+    from: 1200,
+    to: 900,
+  });
+
+  it("says nothing without a drop", () => {
+    expect(buildPriceDropNotification([], site)).toBeNull();
+  });
+
+  it("names the card, both prices and the shop, and opens the card", () => {
+    const note = buildPriceDropNotification([drop(0)], site)!;
+    expect(note.title).toBe("缺卡降价 1 种");
+    expect(note.body).toBe("BT1-010 奥米加兽 ¥1,200 → ¥900 · PAO");
+    expect(note.click).toBe("https://example.test/digimon/card/BT1-010");
+  });
+
+  it("cuts a long list and says how many are left", () => {
+    const note = buildPriceDropNotification(
+      Array.from({ length: 11 }, (_, i) => drop(i)),
+      site,
+    )!;
+    expect(note.title).toBe("缺卡降价 11 种");
+    expect(note.body.split("\n")).toHaveLength(9);
+    expect(note.body).toContain("另有 3 种");
+    expect(note.click).toBe("https://example.test/digimon/decks");
   });
 });
 
@@ -215,4 +251,59 @@ describe("notify-refresh.ts", () => {
     expect(out).toMatch(/ntfy/);
     fs.rmSync(quiet, { recursive: true, force: true });
   });
+
+  /**
+   * Whose missing cards, from real databases: an administrator's starred decks
+   * and nobody else's, and not a quote left behind by a shop that no longer
+   * lists the card.
+   */
+  it("pushes a price drop once, for the operator's starred decks only", async () => {
+    const data = fs.mkdtempSync(path.join(os.tmpdir(), "cdb-ntfy-drop-"));
+    const cardsDb = path.join(data, "cards.db");
+    const userDb = path.join(data, "user.db");
+    seedDigimonDb(cardsDb);
+    seedUserDb(userDb);
+    const db = new Database(cardsDb);
+    db.prepare("ATTACH DATABASE ? AS user").run(userDb);
+    db.exec(`
+      ALTER TABLE user.users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE user.decks ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+      INSERT INTO user.users (id, email, password_hash, display_name) VALUES
+        ('op', 'Op@Test.local', 'x', 'op'), ('friend', 'f@test.local', 'x', 'f');
+      INSERT INTO user.decks (id, name, user_id, pinned) VALUES
+        ('mine', 'a', 'op', 1), ('shelf', 'b', 'op', 0), ('theirs', 'c', 'friend', 1);
+      INSERT INTO user.deck_cards (deck_id, card_id, quantity, purchased) VALUES
+        ('mine', 'BT1-084', 4, 1), ('mine', 'BT1-010', 4, 4),
+        ('shelf', 'BT1-005', 4, 0), ('theirs', 'BT1-001', 4, 0);
+      DELETE FROM external_prices;
+      DELETE FROM price_history;
+      INSERT INTO external_prices (source, card_id, variant_type, price_yen, in_stock, fetched_at)
+      VALUES
+        ('pao', 'BT1-084', 'base', 300, 1, CURRENT_TIMESTAMP),
+        ('cardrush', 'BT1-084', 'base', 100, 1, datetime('now', '-9 days')),
+        ('pao', 'BT1-005', 'base', 300, 1, CURRENT_TIMESTAMP),
+        ('pao', 'BT1-010', 'base', 300, 1, CURRENT_TIMESTAMP),
+        ('pao', 'BT1-001', 'base', 300, 1, CURRENT_TIMESTAMP);
+      INSERT INTO price_history (source, card_id, variant_type, day, price_yen, in_stock)
+        SELECT 'pao', card_id, 'base', date('now', '-3 days'), 900, 1
+          FROM external_prices WHERE source = 'pao';
+    `);
+    db.close();
+
+    const env = {
+      CDB_DIGIMON_DB: cardsDb,
+      CDB_DIGIMON_USER_DB: userDb,
+      CDB_ADMIN_EMAILS: "op@test.local",
+    };
+    const quietRun = ["ok", JSON.stringify({ total: 0 })];
+    const first = await run(quietRun, env);
+    expect(first.body).toMatchObject({ title: "缺卡降价 1 种" });
+    const message = (first.body as { message: string }).message;
+    expect(message).toMatch(/^BT1-084 .* ¥900 → ¥300 · PAO$/);
+
+    // The same prices the next night: the reference moved with the push.
+    const refs = path.join(dir!, "price-watch.json");
+    expect(JSON.parse(fs.readFileSync(refs, "utf8"))).toEqual({ "BT1-084": 300 });
+    fs.rmSync(data, { recursive: true, force: true });
+  }, 30_000);
 });

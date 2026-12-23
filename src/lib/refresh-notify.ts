@@ -7,11 +7,16 @@
  * already built — and a refresh that FAILED, because a silent failure means
  * the data quietly stops being current and nothing says so.
  *
+ * The third is a price: a card you are still short of got cheaper, which is
+ * only worth knowing while it lasts (lib/price-watch decides what counts).
+ *
  * A run that changed nothing sends nothing. That's most weeks, and a weekly
  * "no news" notification is how people learn to swipe the channel away.
  */
 
 import { ntfyReady, type NtfyConfig } from "./ntfy-config";
+import { formatPrice } from "./price-format";
+import type { PriceDrop } from "./price-watch";
 
 /** The JSON summary `diff-refresh.ts` prints on its last stdout line. */
 export type RefreshSummary = {
@@ -112,6 +117,34 @@ export function buildFailureNotification(
     priority: 5,
     tags: ["warning"],
     click: opts.adminUrl,
+  };
+}
+
+/** Past this the list is longer than a phone shows without opening it. */
+const MAX_DROPS = 8;
+
+/** One push for the whole run, biggest saving first; null when there is none. */
+export function buildPriceDropNotification(
+  drops: PriceDrop[],
+  opts: { siteUrl: string },
+): Notification | null {
+  if (drops.length === 0) return null;
+  const lines = drops
+    .slice(0, MAX_DROPS)
+    .map(
+      (d) =>
+        `${d.code} ${d.name} ${formatPrice(d.from)} → ${formatPrice(d.to)} · ${d.shop}`,
+    );
+  if (drops.length > MAX_DROPS) lines.push(`另有 ${drops.length - MAX_DROPS} 种`);
+  return {
+    title: `缺卡降价 ${drops.length} 种`,
+    body: lines.join("\n"),
+    priority: 3,
+    tags: ["chart_with_downwards_trend"],
+    click:
+      drops.length === 1
+        ? `${opts.siteUrl}/digimon/card/${encodeURIComponent(drops[0].code)}`
+        : `${opts.siteUrl}/digimon/decks`,
   };
 }
 

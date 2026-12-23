@@ -11,6 +11,7 @@ import {
   OwnershipError,
 } from "./deck-shared";
 import { buildSearchQuery, type DigimonFilters } from "./card-search";
+import { dayOfTimestamp } from "./price-history";
 import { keywordBase, NON_KEYWORDS } from "@/lib/keyword-derive";
 import type { CardTranslation } from "./translations-ddl";
 import type { CardRuling } from "./rulings-ddl";
@@ -718,6 +719,50 @@ export function getExternalPrices(
       },
     ]),
   );
+}
+
+/** One shop's price for one printing, from the day it took effect. */
+type PricePoint = {
+  source: string;
+  variant_type: "base" | "parallel";
+  day: string;
+  price_yen: number;
+  in_stock: boolean;
+};
+
+type PriceHistory = {
+  points: PricePoint[];
+  /** `${source}|${variant_type}` → the last day that quote was seen. */
+  seen: Map<string, string>;
+};
+
+/** Everything recorded for one card, oldest first. See `price-history.ts`. */
+export function getPriceHistory(cardId: string): PriceHistory {
+  const points = db()
+    .prepare(
+      `SELECT source, variant_type, day, price_yen, in_stock
+         FROM price_history WHERE card_id = ? ORDER BY day`,
+    )
+    .all(cardId) as (Omit<PricePoint, "in_stock"> & { in_stock: number })[];
+  const seen = db()
+    .prepare(
+      `SELECT source, variant_type, fetched_at FROM external_prices
+        WHERE card_id = ?`,
+    )
+    .all(cardId) as {
+    source: string;
+    variant_type: string;
+    fetched_at: string;
+  }[];
+  return {
+    points: points.map((p) => ({ ...p, in_stock: p.in_stock === 1 })),
+    seen: new Map(
+      seen.map((s) => [
+        `${s.source}|${s.variant_type}`,
+        dayOfTimestamp(s.fetched_at),
+      ]),
+    ),
+  };
 }
 
 /**

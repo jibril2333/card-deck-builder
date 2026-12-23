@@ -22,10 +22,18 @@
  * Monday at 04:30.
  */
 
+import fs from "node:fs";
 import path from "node:path";
+import Database from "better-sqlite3";
+import { adminEmails } from "../src/lib/auth/admin-emails";
+import { localDay } from "../src/lib/db/price-history";
+import { listWatchedCards } from "../src/lib/db/watched-cards";
+import { GAMES } from "../src/lib/games";
 import { readJsonFile } from "../src/lib/json-file";
+import { findPriceDrops, parsePriceReferences } from "../src/lib/price-watch";
 import {
   buildFailureNotification,
+  buildPriceDropNotification,
   buildRefreshNotification,
   sendNtfy,
   type Notification,
@@ -65,14 +73,15 @@ function loadConfig(): NtfyConfig {
   return raw === undefined ? EMPTY_NTFY : parseNtfyConfig(raw);
 }
 
-async function send(note: Notification): Promise<void> {
+async function send(note: Notification): Promise<boolean> {
   const cfg = loadConfig();
   if (!ntfyReady(cfg)) {
     console.error("[ntfy] not configured — skipping (管理页 → 更新通知)");
-    return;
+    return false;
   }
   const r = await sendNtfy(cfg, note);
   console.error(r.ok ? `[ntfy] sent: ${note.title}` : `[ntfy] ${r.error}`);
+  return r.ok;
 }
 
 /**
@@ -84,8 +93,47 @@ async function sendHealth(adminUrl: string): Promise<void> {
   if (note) await send(note);
 }
 
+/**
+ * Tell the phone when a card a starred deck is short of got cheaper.
+ *
+ * Compares against `price-watch.json`, so it needs no telling whether this run
+ * included the prices: when they did not move, there is nothing to say. The
+ * file is written only once the push is out — a server that was down tonight
+ * gets the same drops tomorrow.
+ */
+async function sendPriceDrops(siteUrl: string): Promise<void> {
+  const cfg = loadConfig();
+  if (!ntfyReady(cfg) || !cfg.priceDrops) return;
+
+  const db = new Database(GAMES.digimon.dbPath, {
+    readonly: true,
+    fileMustExist: true,
+  });
+  let cards;
+  try {
+    db.prepare("ATTACH DATABASE ? AS user").run(GAMES.digimon.userDbPath);
+    cards = listWatchedCards(db, {
+      adminEmails: adminEmails(),
+      today: localDay(),
+    });
+  } finally {
+    db.close();
+  }
+
+  const file = path.join(DATA_DIR, "price-watch.json");
+  const { drops, next } = findPriceDrops(
+    cards,
+    parsePriceReferences(readJsonFile(file)),
+  );
+  const note = buildPriceDropNotification(drops, { siteUrl });
+  if (note && !(await send(note))) return;
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(next, null, 2));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
 async function main() {
-  const adminUrl = `${process.env.CDB_PUBLIC_URL ?? "https://deck.example.com"}/digimon/admin`;
+  const siteUrl = process.env.CDB_PUBLIC_URL ?? "https://deck.example.com";
+  const adminUrl = `${siteUrl}/digimon/admin`;
   const [kind, arg, a, b] = process.argv.slice(2);
 
   // Source health goes out on BOTH paths, and before the run's own result: a
@@ -93,6 +141,13 @@ async function main() {
   // that still exits 0 while returning nothing — is exactly what would
   // otherwise be buried under it.
   await sendHealth(adminUrl);
+
+  // On both paths too: prices written before some later stage failed are still
+  // tonight's prices. Its own catch, so that a database it cannot read does
+  // not cost the message about the run itself.
+  await sendPriceDrops(siteUrl).catch((e) =>
+    console.error(`[ntfy] price drops: ${(e as Error).message}`),
+  );
 
   if (kind === "failed") {
     await send(

@@ -351,6 +351,19 @@ the product name:
 art. The headline price is the best condition available, not the cheapest
 listing: a 傷あり copy at ¥140 is not the price of a card you would sleeve up.
 
+Both write through `quoteWriter` (`src/lib/db/price-history.ts`), which updates
+the current price and adds a `price_history` row when the price or the stock
+differs from the last one. A row therefore means "from this day on", and an
+unchanged price adds nothing: about 70 of 9,500 quotes move in a night. The
+days are local ones. The card page draws the last year of it
+(`lib/price-trend.ts`, `components/price-trend.tsx`) once there are two days to
+draw a line between.
+
+`price_history` is the one table in the card database that cannot be scraped
+again: the shops publish today's price only. It is covered by the nightly
+`.refresh-before.db` on the same disk and not by the off-site backup, so carry
+it over when rebuilding `digimon.db`.
+
 Both run in the 价格与读音 stage **at the same time** (`parallel: true` on that
 stage), which is why it now says ~1 hour rather than ~2: they talk to different
 shops, so each keeps its own 0.7s-per-card rate and neither shop sees more
@@ -478,7 +491,7 @@ anywhere) shows up as the run total going to zero.
 ### Push notifications (ntfy)
 
 The refresh pushes to ntfy at the end of a run (`scripts/notify-refresh.ts`).
-Two cases, and only two:
+Three cases:
 
 - **The data changed.** A banlist move raises the priority and leads the title,
   because it's the only change that can make a deck you already built illegal.
@@ -488,6 +501,14 @@ Two cases, and only two:
   actual problem: the data just quietly stops being current. The message
   names the stage and says the stages after it did not run; it does not
   promise a rollback, because there is none — what earlier stages wrote stays.
+- **A missing card got cheaper.** Missing as in 缺卡统计: a starred deck with
+  fewer bought than listed, for administrators' decks only, since the push goes
+  to the operator's phone. The price is the cheapest in-stock base printing
+  seen in the last two days. It is compared with a reference kept in
+  `price-watch.json` — the highest price since the card was last reported, not
+  yesterday's — so a slow slide adds up, and a drop is reported once. Both ¥50
+  and 10% are required (`lib/price-watch.ts`). 设置 → 更新通知 has a switch for
+  this case alone.
 
 What "changed" means is the changelog's summary: the daemon captures the last
 line of `diff-refresh.ts`'s stdout and passes it on, with the card totals from

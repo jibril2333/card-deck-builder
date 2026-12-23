@@ -13,6 +13,7 @@
 import type Database from "better-sqlite3";
 import { CARD_TRANSLATIONS_DDL } from "./translations-ddl";
 import { CARD_RULINGS_DDL } from "./rulings-ddl";
+import { ensurePriceHistory } from "./price-history";
 
 type Migration = {
   id: number; // monotonically increasing; equals the resulting user_version
@@ -1323,6 +1324,11 @@ const MIGRATIONS: Migration[] = [
         );
       }
     },
+  },
+  {
+    id: 43,
+    name: "price_history table",
+    up: ensurePriceHistory,
   },
 ];
 

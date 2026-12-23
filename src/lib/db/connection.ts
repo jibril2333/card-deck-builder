@@ -57,8 +57,8 @@ export function getDB(game: GameId): Database.Database {
 /**
  * Snapshot the user DB if today's backup doesn't exist yet. Call at the top of
  * every mutating Server Action. The check is O(1) after the first call of the
- * day. We only back up user.db — cards/cards_images are scraper output and
- * fully regenerable.
+ * day. We only back up user.db — the card database is scraper output and can
+ * be scraped again, all but `price_history` (see price-history.ts).
  */
 export function backupBeforeWrite(game: GameId): void {
   getDB(game); // ensures migrations have run so user.db is populated

@@ -22,6 +22,8 @@ export type NtfyConfig = {
   topic: string;
   /** Publish token (`tk_…`). Stored as given; never sent back to the browser. */
   token: string;
+  /** Also push when a card a starred deck is short of gets cheaper. */
+  priceDrops: boolean;
 };
 
 export const EMPTY_NTFY: NtfyConfig = {
@@ -29,6 +31,7 @@ export const EMPTY_NTFY: NtfyConfig = {
   url: "",
   topic: "",
   token: "",
+  priceDrops: true,
 };
 
 /** True once there's enough here to actually send something. */
@@ -71,6 +74,8 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
     url,
     topic,
     token: str(o.token),
+    // Absent in a file saved before this existed: on, like the rest.
+    priceDrops: o.priceDrops === undefined ? true : Boolean(o.priceDrops),
   };
 }
 
