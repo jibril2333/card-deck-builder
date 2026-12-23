@@ -723,6 +723,116 @@ body::before {
   }
 }
 
+/* A deck's page on a phone held sideways. Everything above the cards — the way
+   back, the banner, the buttons, the counts — took the whole 368px, and the
+   first card was a scroll away. Here it is two or three short rows: the banner
+   shrinks to one line beside the way back, and the counts to one line that
+   scrolls sideways if it has to. Upright there is height to spend and the
+   banner keeps its size. */
+@media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .deck-page {
+    padding-block: 0.5rem;
+  }
+
+  .deck-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.5rem;
+    align-items: center;
+  }
+  .deck-top > * {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .deck-top > .deck-back {
+    grid-column: 1;
+  }
+  .deck-top > .deck-header {
+    grid-column: 2;
+  }
+
+  .deck-banner {
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+  .deck-cover {
+    height: 2rem;
+    border-width: 1px;
+  }
+  .deck-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .deck-name {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  /* Cut to one line by height, not by `white-space`: this is edited in place,
+     and the line breaks in it have to stay line breaks. */
+  .deck-notes {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    max-height: 1.25rem;
+    margin: 0;
+    overflow: hidden;
+  }
+  .deck-notes:focus-within {
+    max-height: none;
+  }
+
+  /* Slim enough that the mode switch, the three buttons and the pool share one
+     row at 594px. The menus these buttons open are not direct children, and
+     keep their own padding. */
+  .deck-tools {
+    gap: 0.375rem;
+  }
+  .deck-tools > a,
+  .deck-tools > div > a,
+  .deck-tools > div > button {
+    padding-inline: 0.5rem;
+  }
+  .deck-tools > div > button {
+    min-width: 0;
+  }
+  .deck-tools > span > select {
+    max-width: 6.5rem;
+  }
+
+  .deck-counts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .deck-counts > * {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+  .deck-counts select {
+    max-width: 7.5rem;
+  }
+
+  /* The shopping panel: the filter and the cart button on one row. */
+  .deck-buying {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+  .deck-buying > :nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .deck-cards {
+    margin-top: 0.5rem;
+  }
+}
+
 /**
  * A control that stays out of the way until you point at its tile: put
  * `hover-reveal` on the control and `group` on the tile.

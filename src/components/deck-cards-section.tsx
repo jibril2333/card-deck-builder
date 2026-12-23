@@ -71,7 +71,7 @@ export async function DeckCardsSection({
   }
   return (
     <CardPreviewProvider>
-      <div className="mt-6 card-grid">
+      <div className="deck-cards mt-6 card-grid">
         {visibleCards.map((c) => (
           <DeckCard
             key={c.id}

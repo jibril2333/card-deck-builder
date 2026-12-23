@@ -71,7 +71,7 @@ export function DeckHeader({
   const canPickArt = editable && !!cover && cover.arts.length > 1;
 
   return (
-    <div className="mb-3">
+    <div className="deck-header mb-3">
       <div
         className="relative rounded-lg overflow-hidden border border-[var(--color-border)]"
         style={{ background: wash }}
@@ -101,7 +101,7 @@ export function DeckHeader({
           </>
         ) : null}
 
-        <div className="relative flex items-end gap-3 sm:gap-4 p-3 sm:p-4">
+        <div className="deck-banner relative flex items-end gap-3 sm:gap-4 p-3 sm:p-4">
           {cover?.image_url ? (
             canPickArt ? (
               <button
@@ -114,7 +114,7 @@ export function DeckHeader({
                   src={cover.image_url}
                   alt={cover.name}
                   referrerPolicy="no-referrer"
-                  className="h-20 sm:h-28 aspect-[5/7] object-cover block"
+                  className="deck-cover h-20 sm:h-28 aspect-[5/7] object-cover block"
                 />
               </button>
             ) : (
@@ -123,12 +123,12 @@ export function DeckHeader({
                 alt={cover.name}
                 referrerPolicy="no-referrer"
                 title={editable ? m.deck.coverFromStar : undefined}
-                className="h-20 sm:h-28 aspect-[5/7] object-cover rounded-md shadow-lg border-2 border-white/80 shrink-0"
+                className="deck-cover h-20 sm:h-28 aspect-[5/7] object-cover rounded-md shadow-lg border-2 border-white/80 shrink-0"
               />
             )
           ) : null}
 
-          <div className="min-w-0 flex-1">
+          <div className="deck-title min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <DeckName game={game} deck={deck} editable={editable} />
               {mine && !editable ? (
@@ -148,7 +148,7 @@ export function DeckHeader({
                 </span>
               ) : null}
             </div>
-            <div className="mt-1 min-h-[2.5rem]">
+            <div className="deck-notes mt-1 min-h-[2.5rem]">
               <DeckNotes game={game} deck={deck} editable={editable} />
             </div>
           </div>
@@ -269,7 +269,7 @@ function DeckName({
           // it anyway — don't send one.
           if (v.trim()) save("name", v.trim());
         }}
-        className="text-2xl font-bold break-words min-w-0"
+        className="deck-name text-2xl font-bold break-words min-w-0"
       />
       <SaveMark status={status} />
     </span>

@@ -39,7 +39,7 @@ export async function DeckPurchaseSummary({
 }) {
   const m = await getMessages();
   return (
-    <div className="mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-2">
+    <div className="deck-buying mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-2">
       <div className="flex items-baseline justify-between gap-3">
         <div className="text-xs flex items-baseline gap-1.5 flex-wrap">
           <span className="font-semibold text-sm tabular-nums">
