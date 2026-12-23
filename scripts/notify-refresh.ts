@@ -124,6 +124,7 @@ async function sendPriceDrops(siteUrl: string): Promise<void> {
   const { drops, next } = findPriceDrops(
     cards,
     parsePriceReferences(readJsonFile(file)),
+    cfg.priceDropMin,
   );
   const note = buildPriceDropNotification(drops, { siteUrl });
   if (note && !(await send(note))) return;

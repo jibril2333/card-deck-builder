@@ -57,6 +57,9 @@ means that build is actually serving.
 - The runner is GitHub-hosted. **Never** add a self-hosted runner or a
   `pull_request` trigger to a public repo — that hands arbitrary code execution
   to anyone opening a PR.
+- **The Homepage card** comes from labels in the Dockerfile: group, name, icon.
+  The NAS adds `homepage.href` and nothing else, because a label on the
+  container overrides the image's and would freeze it.
 - Watchtower recreates the container from its EXISTING configuration plus the
   new image. Mounts, `user:`, environment: none of those change until someone
   runs `docker compose up -d` on the NAS.
@@ -510,9 +513,9 @@ Three cases:
   to the operator's phone. The price is the cheapest in-stock base printing
   seen in the last two days. It is compared with a reference kept in
   `price-watch.json` — the highest price since the card was last reported, not
-  yesterday's — so a slow slide adds up, and a drop is reported once. Both ¥50
-  and 10% are required (`lib/price-watch.ts`). 设置 → 更新通知 has a switch for
-  this case alone.
+  yesterday's — so a slow slide adds up, and a drop is reported once. It has to
+  be both 10% (`lib/price-watch.ts`) and the amount set in 设置 → 更新通知
+  (`priceDropMin`, ¥20 unless changed), where this case also has its own switch.
 
 What "changed" means is the changelog's summary: the daemon captures the last
 line of `diff-refresh.ts`'s stdout and passes it on, with the card totals from

@@ -28,7 +28,12 @@ test("saves the server and topic, and keeps the token to itself", async ({
   // On until someone turns it off.
   const drops = "★ 主力卡组缺卡降价";
   await expect(box.getByRole("checkbox", { name: drops })).toBeChecked();
+  // The amount goes with the switch.
+  const min = box.getByLabel("最低降幅");
+  await expect(min).toHaveValue("20");
+  await min.fill("35");
   await box.getByRole("checkbox", { name: drops }).uncheck();
+  await expect(min).toBeDisabled();
   await box.getByRole("button", { name: "保存" }).click();
   // Exact: the token hint line also contains the words "已保存".
   await expect(box.getByText("已保存", { exact: true })).toBeVisible();
@@ -41,6 +46,7 @@ test("saves the server and topic, and keeps the token to itself", async ({
   await expect(back.getByPlaceholder("dcg")).toHaveValue("dcg");
   await expect(back.getByRole("checkbox", { name: "启用" })).toBeChecked();
   await expect(back.getByRole("checkbox", { name: drops })).not.toBeChecked();
+  await expect(back.getByLabel("最低降幅")).toHaveValue("35");
 
   // The token: shown masked, with no input box to mistake for "cleared", and
   // the real value nowhere in the page.

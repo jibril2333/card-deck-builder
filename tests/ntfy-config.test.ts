@@ -19,6 +19,7 @@ describe("parseNtfyConfig", () => {
       topic: "dcg",
       token: "tk_abc",
       priceDrops: true,
+      priceDropMin: 20,
     });
   });
 
@@ -69,6 +70,17 @@ describe("priceDrops", () => {
   });
 });
 
+describe("priceDropMin", () => {
+  it("is whole yen, and the default for anything else", () => {
+    const min = (v?: unknown) => parseNtfyConfig({ priceDropMin: v }).priceDropMin;
+    expect(min(100)).toBe(100);
+    // The form sends what is in the box.
+    expect(min("35")).toBe(35);
+    expect(min(12.4)).toBe(12);
+    for (const v of [undefined, "", "abc", 0, -5, null]) expect(min(v)).toBe(20);
+  });
+});
+
 describe("siteUrl", () => {
   const siteUrl = (v?: unknown) => parseNtfyConfig({ siteUrl: v }).siteUrl;
 
@@ -93,6 +105,7 @@ describe("ntfyReady", () => {
     topic: "dcg",
     token: "tk_x",
     priceDrops: true,
+    priceDropMin: 20,
   };
   it("needs all four", () => {
     expect(ntfyReady(full)).toBe(true);

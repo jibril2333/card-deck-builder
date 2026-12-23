@@ -30,14 +30,14 @@ export type PriceDrop = {
   to: number;
 };
 
-/** Both have to hold: ten percent of ¥80 is not worth a buzz, and neither is
- *  ¥50 off a ¥4,000 card. */
+/** Has to hold as well as the amount set on the settings page: ¥50 off a
+ *  ¥4,000 card is the price wobbling, not a drop. */
 const MIN_FRACTION = 0.1;
-const MIN_YEN = 50;
 
 export function findPriceDrops(
   cards: WatchedCard[],
   refs: PriceReferences,
+  minYen: number,
 ): { drops: PriceDrop[]; next: PriceReferences } {
   const drops: PriceDrop[] = [];
   // Built from the watched cards alone, so one that has been bought, or whose
@@ -52,7 +52,7 @@ export function findPriceDrops(
       continue;
     }
     const off = ref - c.price;
-    if (off >= MIN_YEN && off >= ref * MIN_FRACTION) {
+    if (off >= minYen && off >= ref * MIN_FRACTION) {
       drops.push({ code: c.code, name: c.name, shop: c.shop, from: ref, to: c.price });
       next[c.id] = c.price;
     } else {

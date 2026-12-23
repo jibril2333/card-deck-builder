@@ -19,7 +19,7 @@ function nights(prices: (number | null)[], start: Record<string, number> = {}) {
   let refs = start;
   const reported: [number, number][] = [];
   for (const p of prices) {
-    const { drops, next } = findPriceDrops([card(p)], refs);
+    const { drops, next } = findPriceDrops([card(p)], refs, 50);
     for (const d of drops) reported.push([d.from, d.to]);
     refs = next;
   }
@@ -49,6 +49,14 @@ describe("findPriceDrops", () => {
     expect(nights([500, 450])).toEqual([[500, 450]]);
   });
 
+  it("takes the amount it is given, and still needs the tenth", () => {
+    const at = (min: number, from: number, to: number) =>
+      findPriceDrops([card(to)], { "BT1-084": from }, min).drops.length;
+    expect(at(20, 80, 40)).toBe(1);
+    expect(at(20, 50, 31)).toBe(0);
+    expect(at(1, 4000, 3900)).toBe(0);
+  });
+
   it("follows the price up", () => {
     expect(nights([500, 800, 600])).toEqual([[800, 600]]);
   });
@@ -59,12 +67,12 @@ describe("findPriceDrops", () => {
   });
 
   it("measures a card added today against yesterday's price", () => {
-    const { drops } = findPriceDrops([card(400, 500)], {});
+    const { drops } = findPriceDrops([card(400, 500)], {}, 50);
     expect(drops).toMatchObject([{ from: 500, to: 400, shop: "PAO" }]);
   });
 
   it("forgets a card that is no longer missing", () => {
-    expect(findPriceDrops([], { "BT1-084": 500 }).next).toEqual({});
+    expect(findPriceDrops([], { "BT1-084": 500 }, 50).next).toEqual({});
   });
 
   it("puts the biggest saving first", () => {
@@ -74,6 +82,7 @@ describe("findPriceDrops", () => {
         { ...card(1000), id: "b", code: "b" },
       ],
       { a: 500, b: 3000 },
+      50,
     );
     expect(drops.map((d) => d.code)).toEqual(["b", "a"]);
   });

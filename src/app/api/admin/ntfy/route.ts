@@ -31,6 +31,7 @@ function publicView(c: NtfyConfig) {
     tokenHint: maskToken(c.token),
     ready: ntfyReady(c),
     priceDrops: c.priceDrops,
+    priceDropMin: c.priceDropMin,
     siteUrl: c.siteUrl ?? null,
   };
 }

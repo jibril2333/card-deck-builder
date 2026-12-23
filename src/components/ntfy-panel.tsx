@@ -11,6 +11,7 @@ type View = {
   tokenHint: string;
   ready: boolean;
   priceDrops: boolean;
+  priceDropMin: number;
   /** null = never set. */
   siteUrl: string | null;
 };
@@ -35,6 +36,8 @@ export function NtfyPanel() {
   const [token, setToken] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [priceDrops, setPriceDrops] = useState(true);
+  /** As typed, so the box can be empty on the way to another number. */
+  const [priceDropMin, setPriceDropMin] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
   /** True while replacing a saved token — see the token field below. */
   const [editingToken, setEditingToken] = useState(false);
@@ -64,6 +67,7 @@ export function NtfyPanel() {
     setTopic(v.topic);
     setEnabled(v.enabled);
     setPriceDrops(v.priceDrops);
+    setPriceDropMin(String(v.priceDropMin));
     setToken("");
     setEditingToken(false);
     // Never set: offer the address this page is open at. It counts as an edit,
@@ -93,6 +97,7 @@ export function NtfyPanel() {
           topic,
           token,
           priceDrops,
+          priceDropMin,
           siteUrl,
         }),
       });
@@ -148,19 +153,41 @@ export function NtfyPanel() {
             />
             {m.admin.enable}
           </label>
-          <label
-            className={`flex items-center gap-2 text-sm w-fit ${
-              enabled ? "cursor-pointer" : "opacity-50"
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={priceDrops}
-              disabled={!enabled}
-              onChange={(e) => edit(setPriceDrops)(e.target.checked)}
-            />
-            {m.admin.priceDrops}
-          </label>
+          <div className="flex items-center gap-x-4 gap-y-2 flex-wrap">
+            <label
+              className={`flex items-center gap-2 text-sm w-fit ${
+                enabled ? "cursor-pointer" : "opacity-50"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={priceDrops}
+                disabled={!enabled}
+                onChange={(e) => edit(setPriceDrops)(e.target.checked)}
+              />
+              {m.admin.priceDrops}
+            </label>
+            <label
+              className={`flex items-center gap-2 text-sm ${
+                enabled && priceDrops ? "" : "opacity-50"
+              }`}
+            >
+              {m.admin.priceDropMin}
+              <span className="flex items-center gap-1">
+                ¥
+                <input
+                  className={`${field} !w-20 tabular-nums`}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  value={priceDropMin}
+                  disabled={!enabled || !priceDrops}
+                  onChange={(e) => edit(setPriceDropMin)(e.target.value)}
+                />
+              </span>
+            </label>
+          </div>
 
           <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
             <label className="space-y-1">
