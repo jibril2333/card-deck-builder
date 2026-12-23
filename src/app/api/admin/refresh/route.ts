@@ -13,18 +13,9 @@ import { readJsonFile } from "@/lib/json-file";
  * GET  → current refresh status (for polling)
  * POST → request a refresh
  *
- * The container deliberately has NO access to the Docker socket: it is
- * internet-facing through the tunnel, and a refresh has to stop/start the
- * container itself, so app-level RCE would otherwise mean host compromise.
- * POST therefore only drops a request file into the shared data volume. What
- * picks it up depends on where this is deployed, and the app deliberately
- * doesn't know which:
- *   · on the Mac, a launchd WatchPaths agent (com.rei.cdb-refresh-watch →
- *     the daemon), because a swap would need to stop the
- *     container and only the host can do that;
- *   · in the image, scripts/refresh-daemon.ts inside this very container,
- *     which is what makes a pulled image self-sufficient.
- * Either way this route writes a file and returns. See AGENTS.md.
+ * POST only drops a request file into the data directory and returns;
+ * scripts/refresh-daemon.ts, beside the server in the same container, picks it
+ * up on its next tick. See docs/refresh.md.
  */
 export const dynamic = "force-dynamic";
 

@@ -62,7 +62,7 @@ export async function PUT(req: Request) {
 
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    // Atomic: the host reads this file every 15 minutes, and a half-written one
+    // Atomic: the daemon reads this file every minute, and a half-written one
     // is exactly the "present but unparseable" case that stops it running.
     const tmp = `${SCHEDULE_FILE}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(schedule, null, 2));

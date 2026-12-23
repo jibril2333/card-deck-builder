@@ -14,7 +14,7 @@
  * not from the English `cards.evolution_requirements`. Measured against the
  * live database: 71 cards carry 〔ジョグレス〕 in Japanese, 59 carry
  * [DNA Digivolve] in English, and the English set is a strict subset — the JP
- * site is simply more complete here (see AGENTS.md on which source owns what).
+ * site is simply more complete here (see docs/card-data.md on which source owns what).
  * The JP grammar is also regular in a way the English isn't: five shapes,
  * listed in SIDE_SHAPES below, against English's mix of "Blue Lv.4 + green
  * Lv.4: Cost 0" and "0 from blue Lv.4 + green Lv.4".

@@ -7,7 +7,7 @@
     "init-db": "tsx scripts/init-db.ts",
     "build": "NODE_OPTIONS=--max-old-space-size=6144 next build --webpack",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint src scripts tests --max-warnings 0",
     "knip": "knip",
     "test": "vitest run",
     "test:watch": "vitest",

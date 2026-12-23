@@ -219,10 +219,10 @@ function shiftDays(w: Wall, days: number): Wall {
 /**
  * The most recent scheduled instant at or before `now`, or null when disabled.
  *
- * This — not "is it 04:30 right now" — is what decides whether to run. The tick
- * fires every 15 minutes and the Mac is asleep for most of them; comparing the
- * due slot against the last one that actually ran means a laptop woken at noon
- * still performs the morning's refresh, exactly once.
+ * This — not "is it 04:30 right now" — is what decides whether to run. Comparing
+ * the due slot against the last one that actually ran means a container that
+ * was down at 04:30 still performs that refresh once it is back, exactly once,
+ * and that a new database starts filling right away.
  */
 export function dueSlot(s: RefreshSchedule, now: Date): Date | null {
   if (!s.enabled) return null;

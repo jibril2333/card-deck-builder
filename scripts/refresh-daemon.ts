@@ -398,8 +398,8 @@ async function main() {
 
   // A run that was cut short — almost always by this container being replaced
   // with a new image — left the stages it had not reached. Finish them before
-  // going back to watching. The scrapes are upserts and the price ones skip
-  // what they already have, so re-entering a half-done stage is cheap.
+  // going back to watching. The interrupted stage starts over; the scrapes are
+  // upserts, so that repeats work and nothing else.
   const resume = readJson<{ stages?: string[] }>(RESUME_FILE);
   if (resume?.stages?.length) {
     const stages = resume.stages.filter((id) => REFRESH_STAGE_IDS.includes(id));

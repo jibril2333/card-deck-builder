@@ -826,8 +826,7 @@ export type RefreshRun = {
 /**
  * Recent refreshes and what each one changed.
  *
- * Written by `scripts/diff-refresh.ts` into the work copy just before the swap,
- * so a run's rows land together with the data they describe.
+ * Written by `scripts/diff-refresh.ts` at the end of a run that succeeded.
  */
 /**
  * Every pack, newest first — the vocabulary for `decks.version`.

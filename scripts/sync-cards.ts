@@ -50,9 +50,8 @@ import {
 } from "../src/lib/scraper/digimoncardio";
 import { reportProgress } from "../src/lib/refresh-progress";
 
-// Honour CDB_DATA_DIR so a run can target a COPY of the DB while the prod
-// container keeps serving the real one (host writes to the bind-mounted DB
-// corrupt the container's view — see AGENTS.md).
+// CDB_DATA_DIR points a run at a copy of the database. Writing one a container
+// has open, from outside that container, can corrupt it (docs/deploy.md).
 const DB_PATH = path.join(
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync"),
   "digimon.db",

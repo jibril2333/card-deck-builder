@@ -15,7 +15,7 @@
  * rows on conflict, or --dry-run to just report.
  *
  *   npx tsx scripts/restore-user-db.ts \
- *     --source ~/Desktop/workspace/digimon-deck-builder/data/digimon.pre-split.db \
+ *     --source data.nosync/backups/digimon-user/2026-05-26.db \
  *     --game digimon
  *
  * The current user.db path comes from `GAMES[game].userDbPath` so we honor

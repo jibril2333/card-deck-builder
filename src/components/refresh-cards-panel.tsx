@@ -107,11 +107,9 @@ function scriptName(m: Messages, script: string): string | undefined {
 /**
  * Admin-only card-data refresh control.
  *
- * Clicking doesn't run anything in this process: it POSTs a request, and
- * whatever is watching the data directory picks it up — a launchd agent on the
- * Mac, the in-container daemon in the published image (the container has no
- * Docker access on purpose, either way). So the UI polls for status rather
- * than awaiting a result.
+ * Clicking doesn't run anything in this process: it POSTs a request, and the
+ * refresh daemon picks it up. So the UI polls for status rather than awaiting
+ * a result.
  */
 export function RefreshCardsPanel() {
   const { m, locale } = useI18n();
