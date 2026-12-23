@@ -32,9 +32,13 @@ now ~17 s.
 - **3000** = dev (`npm run dev`) on this Mac — start manually when developing.
   It reads `data.nosync/`, which is a working copy: the real data lives on the
   NAS. Nothing here serves anyone but you.
-- **Production is the NAS**, in Docker, behind the Cloudflare tunnel
-  (`deck.example.com`), reachable on the tailnet as `<NAS>:3001`.
-  `docker-compose.nas.yml` is the only compose file.
+- **Production is the NAS**, in Docker, behind a Cloudflare tunnel,
+  reachable on the tailnet as `<NAS>:3001`. `docker-compose.nas.yml` is the
+  only compose file.
+- **The public address is not written down in this repository** — not in code,
+  comments, docs, commit messages or pull requests. The repository and the
+  image are public. Use `example.com` in an example, and `CDB_PUBLIC_URL` where
+  the code needs the real one.
 
 The Mac used to run production too — a container on 3001, a self-hosted GitHub
 Actions runner, and two launchd agents driving the refresh. All of it is gone;
@@ -548,8 +552,11 @@ docker exec ntfy ntfy token add --expires=never --label="cdb refresh" card-deck-
 ```
 
 Note the ntfy container running on THIS Mac (`127.0.0.1:8093`) is not
-necessarily the one behind `ntfy.example.com` — that server was moved to
+necessarily the one the phone is subscribed to — that server was moved to
 another machine. Point the settings at the real one.
+
+A tap opens the site only when `CDB_PUBLIC_URL` is set; the notification has no
+link otherwise.
 
 ### Running it on a LAN, and the container's clock
 

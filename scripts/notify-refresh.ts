@@ -15,7 +15,7 @@
  *
  *   CDB_NTFY_URL=https://ntfy.example.com/dcg   # topic may be on the URL
  *   CDB_NTFY_TOKEN=tk_…
- *   CDB_PUBLIC_URL=https://deck.example.com   # optional, the tap target
+ *   CDB_PUBLIC_URL=https://deck.example.com   # what a tap opens; unset = nothing
  *
  * Nothing configured = the feature is off and this is a no-op. Deliberately
  * quiet: a machine that was never given a token shouldn't log an error every
@@ -132,8 +132,10 @@ async function sendPriceDrops(siteUrl: string): Promise<void> {
 }
 
 async function main() {
-  const siteUrl = process.env.CDB_PUBLIC_URL ?? "https://deck.example.com";
-  const adminUrl = `${siteUrl}/digimon/admin`;
+  // The address people reach this deployment at. Only the deployment knows it,
+  // so there is no default: without one, a notification simply has no link.
+  const siteUrl = (process.env.CDB_PUBLIC_URL ?? "").replace(/\/+$/, "");
+  const adminUrl = siteUrl && `${siteUrl}/digimon/admin`;
   const [kind, arg, a, b] = process.argv.slice(2);
 
   // Source health goes out on BOTH paths, and before the run's own result: a

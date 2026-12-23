@@ -38,6 +38,7 @@ export type Notification = {
   /** ntfy priority: 1 min … 5 max. */
   priority: number;
   tags: string[];
+  /** What a tap opens. Empty = no link. */
   click: string;
 };
 
@@ -142,9 +143,10 @@ export function buildPriceDropNotification(
     priority: 3,
     tags: ["chart_with_downwards_trend"],
     click:
-      drops.length === 1
+      opts.siteUrl &&
+      (drops.length === 1
         ? `${opts.siteUrl}/digimon/card/${encodeURIComponent(drops[0].code)}`
-        : `${opts.siteUrl}/digimon/decks`,
+        : `${opts.siteUrl}/digimon/decks`),
   };
 }
 
@@ -177,7 +179,7 @@ export async function sendNtfy(
         message: note.body,
         priority: note.priority,
         tags: note.tags,
-        click: note.click,
+        click: note.click || undefined,
       }),
       signal: AbortSignal.timeout(15_000),
     });

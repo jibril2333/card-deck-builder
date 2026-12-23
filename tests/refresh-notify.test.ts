@@ -103,6 +103,10 @@ describe("buildPriceDropNotification", () => {
     expect(note.click).toBe("https://example.test/digimon/card/BT1-010");
   });
 
+  it("has no link when the deployment has no public address", () => {
+    expect(buildPriceDropNotification([drop(0)], { siteUrl: "" })!.click).toBe("");
+  });
+
   it("cuts a long list and says how many are left", () => {
     const note = buildPriceDropNotification(
       Array.from({ length: 11 }, (_, i) => drop(i)),
@@ -298,6 +302,8 @@ describe("notify-refresh.ts", () => {
     const quietRun = ["ok", JSON.stringify({ total: 0 })];
     const first = await run(quietRun, env);
     expect(first.body).toMatchObject({ title: "缺卡降价 1 种" });
+    // Nobody told this deployment its own address, so there is nothing to open.
+    expect(first.body).not.toHaveProperty("click");
     const message = (first.body as { message: string }).message;
     expect(message).toMatch(/^BT1-084 .* ¥900 → ¥300 · PAO$/);
 
@@ -305,5 +311,18 @@ describe("notify-refresh.ts", () => {
     const refs = path.join(dir!, "price-watch.json");
     expect(JSON.parse(fs.readFileSync(refs, "utf8"))).toEqual({ "BT1-084": 300 });
     fs.rmSync(data, { recursive: true, force: true });
+  }, 30_000);
+
+  it("links to the address the deployment was given", async () => {
+    const failed = ["failed", "价格与读音", "1"];
+    const { body } = await run(failed, {
+      CDB_PUBLIC_URL: "https://deck.example.com/",
+    });
+    expect(body).toMatchObject({
+      click: "https://deck.example.com/digimon/admin",
+    });
+    expect((await run(failed, { CDB_PUBLIC_URL: "" })).body).not.toHaveProperty(
+      "click",
+    );
   }, 30_000);
 });
