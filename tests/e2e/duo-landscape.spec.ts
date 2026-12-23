@@ -76,9 +76,13 @@ test.describe("unfolded", () => {
 
   test("the search box stays when the results scroll", async ({ page }) => {
     await page.goto("/digimon");
+    // React streams the page in hidden and reveals it a moment later, possibly
+    // after `load`. Until then nothing has a height, and a scroll goes nowhere.
+    const grid = page.locator(".card-grid");
+    await expect(grid).toBeVisible();
     // The fixture has too few cards to scroll; the page's own height is not
     // what this is about.
-    await page.locator(".card-grid").evaluate((el) => {
+    await grid.evaluate((el) => {
       (el as HTMLElement).style.minHeight = "3000px";
     });
     await page.evaluate(() => window.scrollTo(0, 1500));
