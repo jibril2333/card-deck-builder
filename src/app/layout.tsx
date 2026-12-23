@@ -3,15 +3,15 @@ import "./globals.css";
 import { NavTracker } from "@/components/nav-tracker";
 import { HTML_LANG } from "@/lib/i18n/locale";
 import { getLocale } from "@/lib/i18n/server";
+import { SITE_NAME, SITE_SHORT_NAME } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/client";
 
 export const metadata: Metadata = {
   // Each page names itself; this is the site's name after it.
-  title: { default: "DCG Deck Builder", template: "%s · DCG Deck Builder" },
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
   description: "Search cards and build decks for the Digimon Card Game",
-  // The name under the icon on a phone's home screen, where a page title is cut
-  // off after a dozen letters. Not `capable`: that is the memory gauge's.
-  appleWebApp: { capable: false, title: "DCG Deck" },
+  // Not `capable`: that is the memory gauge's.
+  appleWebApp: { capable: false, title: SITE_SHORT_NAME },
 };
 
 /**

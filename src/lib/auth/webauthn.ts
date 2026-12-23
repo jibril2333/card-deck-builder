@@ -31,12 +31,12 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/server";
 import { getDB } from "@/lib/db/connection";
+import { SITE_NAME } from "@/lib/site";
 
 function db() {
   return getDB("digimon");
 }
 
-const RP_NAME = "DCG Deck Builder";
 const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
@@ -189,7 +189,7 @@ export async function beginRegistration(
 }> {
   const existing = listCredentialsForUser(user.id);
   const options = await generateRegistrationOptions({
-    rpName: RP_NAME,
+    rpName: SITE_NAME,
     rpID,
     userID: new TextEncoder().encode(user.id),
     userName: user.email,

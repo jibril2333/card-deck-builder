@@ -18,6 +18,29 @@ test("each page is named after what is on it", async ({ page }) => {
   }
 });
 
+test("the page header carries the tab's icon and the site's name", async ({
+  page,
+  request,
+}) => {
+  for (const [width, height] of [
+    [1280, 800],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/digimon");
+    const brand = page.getByRole("link", { name: "DCG Deck Builder" }).first();
+    await expect(brand).toBeVisible();
+    await expect(brand).toContainText("DCG Deck Builder");
+    const src = await brand.locator("img").getAttribute("src");
+    const tab = await page
+      .locator('link[rel="icon"][type="image/svg+xml"]')
+      .getAttribute("href");
+    expect(await (await request.get(src!)).text()).toBe(
+      await (await request.get(tab!)).text(),
+    );
+  }
+});
+
 test("a phone's home screen has an icon and a short name", async ({
   page,
   request,

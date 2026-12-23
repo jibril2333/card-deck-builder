@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GAMES, type GameId } from "@/lib/games";
+import { type GameId } from "@/lib/games";
 import { cn } from "@/lib/utils";
+import { SiteBrand } from "@/components/site-brand";
 import { UserMenu } from "@/components/user-menu";
 import { CardLangSwitcher } from "@/components/card-lang-switcher";
 import { useI18n } from "@/lib/i18n/client";
@@ -86,36 +87,6 @@ export function SidebarBody({
   // Collection is the current user's own — hide it for anon.
   const base = NAV.filter((n) => loggedIn || n.id !== "collection");
   const items = loggedIn ? [...base, SETTINGS_NAV] : base;
-
-  /** In the rail there is no room for the name — the dot is the mark. */
-  const railBrand = (
-    <Link
-      href="/"
-      className="flex items-center gap-2 min-w-0 justify-center lg:justify-start"
-    >
-      <span
-        aria-hidden
-        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ background: GAMES[game].accent }}
-      />
-      <span className="hidden lg:inline font-semibold tracking-tight truncate">
-        DCG Deck Builder
-      </span>
-    </Link>
-  );
-
-  const brand = (
-    <Link href="/" className="flex items-center gap-2 min-w-0">
-      <span
-        aria-hidden
-        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ background: GAMES[game].accent }}
-      />
-      <span className="font-semibold tracking-tight truncate">
-        DCG Deck Builder
-      </span>
-    </Link>
-  );
 
   /**
    * The nav, in two forms.
@@ -226,7 +197,7 @@ export function SidebarBody({
           variant is emitted after `lg:` — the column would stay 56px wide
           forever. */}
       <aside className="hidden desktop:flex desktop:flex-col w-14 lg:w-60 desktop:shrink-0 desktop:h-screen desktop:sticky desktop:top-0 border-r border-[var(--color-border)] bg-[var(--color-card)] px-2 lg:px-3 py-4 gap-4">
-        <div className="px-1">{railBrand}</div>
+        <div className="px-1"><SiteBrand rail /></div>
         {/* min-h-0 so this actually shrinks-and-scrolls in a short window
             rather than overflowing the column and hiding the footer. */}
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
@@ -247,7 +218,9 @@ export function SidebarBody({
           </button>
           {/* `topbar-rest` gives way to the search bar on a phone held
               sideways (globals.css). The drawer has both of these too. */}
-          <div className="topbar-rest min-w-0">{brand}</div>
+          <div className="topbar-rest min-w-0">
+            <SiteBrand />
+          </div>
           <div className="topbar-rest ml-auto flex items-center gap-2">
             <CardLangSwitcher />
           </div>
@@ -267,7 +240,7 @@ export function SidebarBody({
               landscape is ~375px tall — the 6th item landed at y=349). */}
           <div className="relative w-64 max-w-[80%] h-full bg-[var(--color-card)] border-r border-[var(--color-border)] px-3 py-4 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              {brand}
+              <SiteBrand />
               <button
                 type="button"
                 onClick={() => setOpen(false)}

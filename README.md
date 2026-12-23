@@ -1,4 +1,4 @@
-# Card Deck Builder
+# DCG Deck Builder
 
 数码宝贝卡牌游戏(Digimon Card Game)的本地卡组构筑工具。卡牌数据存在本地 SQLite,用户数据(卡组、价格、收购状态)独立存放,通过浏览器使用。
 

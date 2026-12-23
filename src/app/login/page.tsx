@@ -4,6 +4,7 @@ import { safeReturnTo } from "@/lib/auth/return-to";
 import { getCurrentUser } from "@/lib/auth/session";
 import { LoginForm } from "./login-form";
 import { getMessages } from "@/lib/i18n/server";
+import { SITE_NAME } from "@/lib/site";
 
 export async function generateMetadata() {
   const m = await getMessages();
@@ -29,7 +30,7 @@ export default async function LoginPage({
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{m.auth.login}</h1>
           <p className="text-sm text-[var(--color-muted-fg)] mt-1">
-            DCG Deck Builder
+            {SITE_NAME}
           </p>
         </div>
 
