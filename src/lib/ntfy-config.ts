@@ -24,6 +24,12 @@ export type NtfyConfig = {
   token: string;
   /** Also push when a card a starred deck is short of gets cheaper. */
   priceDrops: boolean;
+  /**
+   * What a tap opens: the address people reach this site at. Only a browser
+   * knows it, which is why it is a setting. Empty = notifications carry no
+   * link; absent = never set, and the panel offers the address it is open at.
+   */
+  siteUrl?: string;
 };
 
 export const EMPTY_NTFY: NtfyConfig = {
@@ -41,6 +47,9 @@ export function ntfyReady(c: NtfyConfig): boolean {
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
+const withScheme = (s: string): string =>
+  /^https?:\/\//i.test(s) ? s : `https://${s}`;
+
 /**
  * Coerce whatever's in the file (or the request body) into a config.
  *
@@ -55,7 +64,7 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
   let topic = str(o.topic).replace(/^\/+|\/+$/g, "");
 
   if (url !== "") {
-    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+    url = withScheme(url);
     try {
       const u = new URL(url);
       const path = u.pathname.replace(/^\/+|\/+$/g, "");
@@ -69,6 +78,13 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
     }
   }
 
+  let siteUrl = o.siteUrl === undefined ? undefined : str(o.siteUrl);
+  if (siteUrl) {
+    siteUrl = withScheme(siteUrl);
+    // Left as typed when it is no address at all; the route refuses it.
+    if (URL.canParse(siteUrl)) siteUrl = new URL(siteUrl).origin;
+  }
+
   return {
     enabled: o.enabled === undefined ? url !== "" : Boolean(o.enabled),
     url,
@@ -76,6 +92,7 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
     token: str(o.token),
     // Absent in a file saved before this existed: on, like the rest.
     priceDrops: o.priceDrops === undefined ? true : Boolean(o.priceDrops),
+    siteUrl,
   };
 }
 

@@ -31,6 +31,7 @@ function publicView(c: NtfyConfig) {
     tokenHint: maskToken(c.token),
     ready: ntfyReady(c),
     priceDrops: c.priceDrops,
+    siteUrl: c.siteUrl ?? null,
   };
 }
 
@@ -50,6 +51,10 @@ export async function PUT(req: Request) {
     return Response.json({ ok: false, error: m.admin.badRequest }, { status: 400 });
   }
 
+  if (incoming.siteUrl && !URL.canParse(incoming.siteUrl)) {
+    return Response.json({ ok: false, error: m.admin.badSiteUrl }, { status: 400 });
+  }
+
   // An empty token field means "leave the saved one alone" — the form can't
   // show it, so it can't send it back, and treating blank as "erase it" would
   // wipe the token every time someone fixed a typo in the topic.
@@ -57,6 +62,7 @@ export async function PUT(req: Request) {
   const next: NtfyConfig = {
     ...incoming,
     token: incoming.token || current.token,
+    siteUrl: incoming.siteUrl ?? current.siteUrl,
   };
 
   try {

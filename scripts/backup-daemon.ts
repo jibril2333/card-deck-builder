@@ -214,7 +214,7 @@ async function notify(title: string, body: string) {
       body,
       priority: 4,
       tags: ["floppy_disk"],
-      click: process.env.CDB_PUBLIC_URL ?? "",
+      click: cfg.siteUrl ?? "",
     });
   } catch {
     /* unreachable — never a reason to stop replicating */

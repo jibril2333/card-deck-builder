@@ -6,6 +6,8 @@
  * three round trips through a real server and a real file, which is exactly
  * what a unit test of the parser can't tell you.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const panel = (p: import("@playwright/test").Page) =>
@@ -51,6 +53,41 @@ test("saves the server and topic, and keeps the token to itself", async ({
   await expect(back.getByPlaceholder("tk_…")).toHaveValue("");
   await back.getByRole("button", { name: "取消" }).click();
   await expect(back).toContainText("tk_e2…alue");
+});
+
+test("offers this page's address as the link, and remembers another one", async ({
+  page,
+}) => {
+  // The first test has saved already; go back to a file from before the field.
+  const datadir = fs.readFileSync("tests/e2e/.datadir", "utf8").trim();
+  const file = path.join(datadir, "ntfy.json");
+  const { siteUrl: _, ...before } = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.writeFileSync(file, JSON.stringify(before));
+
+  await page.goto("/digimon/settings");
+  const link = () => panel(page).getByLabel("通知跳转网址");
+  const save = async () => {
+    await panel(page).getByRole("button", { name: "保存" }).click();
+    await expect(panel(page).getByText("已保存", { exact: true })).toBeVisible();
+  };
+  await expect(link()).toHaveValue(new URL(page.url()).origin);
+
+  await link().fill("https://deck.example.com/digimon/settings");
+  await save();
+  await page.reload();
+  await expect(link()).toHaveValue("https://deck.example.com");
+
+  // Cleared is a choice, not "never set".
+  await link().fill("");
+  await save();
+  await page.reload();
+  await expect(panel(page).getByPlaceholder("dcg")).toHaveValue("dcg");
+  await expect(link()).toHaveValue("");
+
+  await link().fill("not an address");
+  await panel(page).getByRole("button", { name: "保存" }).click();
+  await expect(panel(page).getByText("跳转网址格式不对")).toBeVisible();
+  expect(JSON.parse(fs.readFileSync(file, "utf8")).siteUrl).toBe("");
 });
 
 test("editing another field can't wipe the saved token", async ({ page }) => {

@@ -37,8 +37,8 @@ now ~17 s.
   only compose file.
 - **The public address is not written down in this repository** — not in code,
   comments, docs, commit messages or pull requests. The repository and the
-  image are public. Use `example.com` in an example, and `CDB_PUBLIC_URL` where
-  the code needs the real one.
+  image are public. Use `example.com` in an example. Code that needs
+  the real one takes it from the request or from a setting.
 
 The Mac used to run production too — a container on 3001, a self-hosted GitHub
 Actions runner, and two launchd agents driving the refresh. All of it is gone;
@@ -522,7 +522,7 @@ read as "nothing changed", and the only pushes that ever arrived were
 failures. `tests/refresh-daemon-notify.test.ts` runs the daemon against stub
 scripts and checks the arguments the notifier receives.
 
-**Configured in the app** — 管理页 → 更新通知 (server / topic / token). The page
+**Configured in the app** — 管理页 → 更新通知 (server / topic / token / link). The page
 writes `data.nosync/ntfy.json` (mode 0600, holds a credential) and the HOST
 script reads it: the same app-writes-a-file, host-reads-it arrangement the
 schedule uses, because this container is internet-facing and doesn't get to run
@@ -555,8 +555,9 @@ Note the ntfy container running on THIS Mac (`127.0.0.1:8093`) is not
 necessarily the one the phone is subscribed to — that server was moved to
 another machine. Point the settings at the real one.
 
-A tap opens the site only when `CDB_PUBLIC_URL` is set; the notification has no
-link otherwise.
+What a tap opens is a setting too (`siteUrl`, 通知跳转网址). The scripts that
+send have no request to take an address from, so the panel offers the one it is
+open at and saving stores it. Without it a notification has no link.
 
 ### Running it on a LAN, and the container's clock
 

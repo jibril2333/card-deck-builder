@@ -198,6 +198,11 @@ export async function sendNtfy(
   return { ok: true };
 }
 
+/** The page a push about the refresh itself opens; no link without an address. */
+export function adminLink(siteUrl: string | undefined): string {
+  return siteUrl ? `${siteUrl}/digimon/admin` : "";
+}
+
 /** The "does this work" push behind the admin panel's test button. */
 export function buildTestNotification(adminUrl: string): Notification {
   return {

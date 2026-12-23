@@ -10,12 +10,11 @@
  * exits 0.
  *
  * Configuration comes from `data.nosync/ntfy.json`, written by the admin page
- * (server / topic / token). Environment variables override it, which is how
+ * (server / topic / token / link). Environment variables override it, which is how
  * the tests point it at a stand-in server:
  *
  *   CDB_NTFY_URL=https://ntfy.example.com/dcg   # topic may be on the URL
  *   CDB_NTFY_TOKEN=tk_…
- *   CDB_PUBLIC_URL=https://deck.example.com   # what a tap opens; unset = nothing
  *
  * Nothing configured = the feature is off and this is a no-op. Deliberately
  * quiet: a machine that was never given a token shouldn't log an error every
@@ -32,6 +31,7 @@ import { GAMES } from "../src/lib/games";
 import { readJsonFile } from "../src/lib/json-file";
 import { findPriceDrops, parsePriceReferences } from "../src/lib/price-watch";
 import {
+  adminLink,
   buildFailureNotification,
   buildPriceDropNotification,
   buildRefreshNotification,
@@ -132,10 +132,8 @@ async function sendPriceDrops(siteUrl: string): Promise<void> {
 }
 
 async function main() {
-  // The address people reach this deployment at. Only the deployment knows it,
-  // so there is no default: without one, a notification simply has no link.
-  const siteUrl = (process.env.CDB_PUBLIC_URL ?? "").replace(/\/+$/, "");
-  const adminUrl = siteUrl && `${siteUrl}/digimon/admin`;
+  const siteUrl = loadConfig().siteUrl ?? "";
+  const adminUrl = adminLink(siteUrl);
   const [kind, arg, a, b] = process.argv.slice(2);
 
   // Source health goes out on BOTH paths, and before the run's own result: a

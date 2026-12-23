@@ -69,6 +69,23 @@ describe("priceDrops", () => {
   });
 });
 
+describe("siteUrl", () => {
+  const siteUrl = (v?: unknown) => parseNtfyConfig({ siteUrl: v }).siteUrl;
+
+  it("tells never set from cleared", () => {
+    expect(siteUrl()).toBeUndefined();
+    expect(siteUrl("  ")).toBe("");
+  });
+
+  it("keeps the address and drops the page it was copied from", () => {
+    expect(siteUrl("https://deck.example.com/digimon/settings?a=1")).toBe(
+      "https://deck.example.com",
+    );
+    expect(siteUrl("deck.example.com")).toBe("https://deck.example.com");
+    expect(siteUrl("http://192.0.2.1:3001/")).toBe("http://192.0.2.1:3001");
+  });
+});
+
 describe("ntfyReady", () => {
   const full = {
     enabled: true,

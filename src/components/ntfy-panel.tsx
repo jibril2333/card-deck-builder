@@ -11,6 +11,8 @@ type View = {
   tokenHint: string;
   ready: boolean;
   priceDrops: boolean;
+  /** null = never set. */
+  siteUrl: string | null;
 };
 
 /**
@@ -33,6 +35,7 @@ export function NtfyPanel() {
   const [token, setToken] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [priceDrops, setPriceDrops] = useState(true);
+  const [siteUrl, setSiteUrl] = useState("");
   /** True while replacing a saved token — see the token field below. */
   const [editingToken, setEditingToken] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -63,7 +66,10 @@ export function NtfyPanel() {
     setPriceDrops(v.priceDrops);
     setToken("");
     setEditingToken(false);
-    setDirty(false);
+    // Never set: offer the address this page is open at. It counts as an edit,
+    // since nothing uses it until it is saved.
+    setSiteUrl(v.siteUrl ?? window.location.origin);
+    setDirty(v.siteUrl === null);
   }
 
   function edit<T>(set: (v: T) => void) {
@@ -81,7 +87,14 @@ export function NtfyPanel() {
       const r = await fetch("/api/admin/ntfy", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled, url, topic, token, priceDrops }),
+        body: JSON.stringify({
+          enabled,
+          url,
+          topic,
+          token,
+          priceDrops,
+          siteUrl,
+        }),
       });
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.error ?? m.admin.saveFailed);
@@ -231,6 +244,20 @@ export function NtfyPanel() {
               </div>
             )}
           </div>
+
+          <label className="block space-y-1">
+            <div className="text-xs text-[var(--color-muted-fg)]">
+              {m.admin.siteUrl}
+            </div>
+            <input
+              className={field}
+              value={siteUrl}
+              onChange={(e) => edit(setSiteUrl)(e.target.value)}
+              placeholder="https://deck.example.com"
+              inputMode="url"
+              autoComplete="off"
+            />
+          </label>
 
           <div className="flex items-center gap-2 flex-wrap">
             <button

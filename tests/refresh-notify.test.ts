@@ -159,6 +159,7 @@ describe("notify-refresh.ts", () => {
   async function run(
     args: string[],
     env: Record<string, string>,
+    settings: Record<string, unknown> = {},
   ): Promise<{ body?: unknown; auth?: string; url?: string; stderr: string }> {
     const received: { body?: unknown; auth?: string; url?: string } = {};
     const server = http.createServer((req, res) => {
@@ -188,6 +189,7 @@ describe("notify-refresh.ts", () => {
         url: `http://127.0.0.1:${port}`,
         topic: "dcg",
         token: "tk_test",
+        ...settings,
       }),
     );
 
@@ -302,7 +304,7 @@ describe("notify-refresh.ts", () => {
     const quietRun = ["ok", JSON.stringify({ total: 0 })];
     const first = await run(quietRun, env);
     expect(first.body).toMatchObject({ title: "缺卡降价 1 种" });
-    // Nobody told this deployment its own address, so there is nothing to open.
+    // No address saved on the settings page, so there is nothing to open.
     expect(first.body).not.toHaveProperty("click");
     const message = (first.body as { message: string }).message;
     expect(message).toMatch(/^BT1-084 .* ¥900 → ¥300 · PAO$/);
@@ -313,16 +315,16 @@ describe("notify-refresh.ts", () => {
     fs.rmSync(data, { recursive: true, force: true });
   }, 30_000);
 
-  it("links to the address the deployment was given", async () => {
+  it("links to the address saved on the settings page", async () => {
     const failed = ["failed", "价格与读音", "1"];
-    const { body } = await run(failed, {
-      CDB_PUBLIC_URL: "https://deck.example.com/",
+    const { body } = await run(failed, {}, {
+      siteUrl: "https://deck.example.com",
     });
     expect(body).toMatchObject({
       click: "https://deck.example.com/digimon/admin",
     });
-    expect((await run(failed, { CDB_PUBLIC_URL: "" })).body).not.toHaveProperty(
-      "click",
-    );
+    expect(
+      (await run(failed, {}, { siteUrl: "" })).body,
+    ).not.toHaveProperty("click");
   }, 30_000);
 });

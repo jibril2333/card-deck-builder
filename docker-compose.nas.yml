@@ -53,9 +53,6 @@ services:
       # would then be 13:30 here. Node reads TZ directly.
       TZ: "${CDB_TZ:-Asia/Tokyo}"
       CDB_ADMIN_EMAILS: "${CDB_ADMIN_EMAILS:-}"
-      # The address this site is opened at, e.g. https://deck.example.com.
-      # Push notifications link to it; unset, they carry no link.
-      CDB_PUBLIC_URL: "${CDB_PUBLIC_URL:-}"
       # Run the card-data refresh inside this container: the schedule from the
       # admin page, and the 立即更新 button. Correct HERE and wrong on the Mac
       # — see scripts/refresh-daemon.ts for why the two hosts differ.
