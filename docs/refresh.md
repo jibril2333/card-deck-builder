@@ -77,7 +77,7 @@ stale prices, and leaves a newly added column empty for the rows it skips.
 | `price-watch.json` | `notify-refresh.ts` | reference prices for the drop alert |
 
 Each has one writer. Every script calls `reportProgress()` over the list it
-walks and has an entry in `SCRIPT_LABELS`; `tests/refresh-stages.test.ts` fails
+walks and has a name in `admin.scriptLabel` in the dictionary; `tests/refresh-stages.test.ts` fails
 without either. `readProgress()` ignores anything older than five minutes.
 
 An e2e that plants one of these files reads the server's data directory from
