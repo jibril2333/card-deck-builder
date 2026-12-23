@@ -7,6 +7,17 @@ import * as digimon from "@/lib/db/digimon";
 import { deckThemeCss } from "@/lib/deck-theme";
 import { getMessages } from "@/lib/i18n/server";
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ game: string; id: string }>;
+}) {
+  const m = await getMessages();
+  const { id } = await params;
+  const deck = digimon.getDeck(id);
+  return deck ? { title: m.playtest.playtestOf(deck.name) } : {};
+}
+
 /**
  * Deck playtesting page: opening-hand simulator + draw-probability table.
  * Read-only — like deck browsing, any logged-in friend can playtest any deck.

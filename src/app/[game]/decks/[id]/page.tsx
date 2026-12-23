@@ -1,6 +1,6 @@
 import { RestoreScrollLink } from "@/components/scroll-memory";
 import Link from "next/link";
-import { type GameId, colorHex, GAMES } from "@/lib/games";
+import { type GameId, colorSwatch, GAMES } from "@/lib/games";
 import { DeckCardSearch } from "@/components/deck-card-search";
 import { DeckHeader } from "@/components/deck-header";
 import { DeckDeleteButton } from "@/components/deck-delete-button";
@@ -19,8 +19,18 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { DeckCardsSection } from "@/components/deck-cards-section";
 import { DeckPurchaseSummary } from "@/components/deck-purchase-summary";
 import { formatPrice } from "@/lib/price-format";
+import * as digimon from "@/lib/db/digimon";
 import { loadDeckView } from "./load";
 import { getMessages } from "@/lib/i18n/server";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ game: string; id: string }>;
+}) {
+  const { id } = await params;
+  return { title: digimon.getDeck(id)?.name };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -283,7 +293,7 @@ export default async function DeckEditPage({
                         {b.label === MULTI_COLOR ? null : (
                           <span
                             className="chip-dot"
-                            style={{ background: colorHex(b.label) }}
+                            style={colorSwatch(b.label)}
                           />
                         )}
                         {b.label === MULTI_COLOR ? m.deckCards.multiColor : b.label} · {b.value}

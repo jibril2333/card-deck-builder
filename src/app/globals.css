@@ -562,6 +562,167 @@ body::before {
   }
 }
 
+/* The card page. Three arrangements of the same parts:
+ *
+ *   · narrow — the art small, with the name and the numbers beside it, then
+ *     the other arts, the text, the prices and the rulings. A full-width card
+ *     put its own name a screen and a half down.
+ *   · a phone on its side — the art stays put on the left, as tall as the
+ *     screen has room for, and everything else scrolls past it. The other arts
+ *     come after the text here: picking one changes a picture still in view.
+ *   · 48rem and up — two columns: the art with the prices under it, and the
+ *     text.
+ *
+ * The art and the strip are one component and the text column is one element,
+ * so both give up their boxes (`display: contents`) where their parts have to
+ * be placed separately. */
+.card-detail {
+  display: grid;
+  column-gap: 1rem;
+  grid-template-columns: min(40%, 15rem) minmax(0, 1fr);
+  grid-template-areas:
+    "art head"
+    "strip strip"
+    "text text"
+    "side side"
+    "more more";
+}
+
+.card-gallery,
+.card-main {
+  display: contents;
+}
+
+.card-art {
+  grid-area: art;
+  align-self: start;
+}
+
+.card-head {
+  grid-area: head;
+}
+
+.card-strip {
+  grid-area: strip;
+  min-width: 0;
+}
+
+.card-text {
+  grid-area: text;
+}
+
+.card-side {
+  grid-area: side;
+  align-self: start;
+}
+
+.card-more {
+  grid-area: more;
+}
+
+.card-strip,
+.card-text,
+.card-side,
+.card-more {
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  .card-detail {
+    column-gap: 1.5rem;
+    grid-template-columns: 300px minmax(0, 1fr);
+    /* The last row takes up the difference, so a long text column does not
+       spread the left one out. */
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "art main"
+      "strip main"
+      "side main";
+  }
+
+  .card-main {
+    display: block;
+    grid-area: main;
+  }
+
+  .card-strip {
+    margin-top: 0.5rem;
+  }
+
+  .card-side {
+    margin-top: 0.75rem;
+  }
+}
+
+/* The same screens that get the search bar in the top bar. */
+@media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .card-page {
+    padding-block: 0.75rem;
+  }
+
+  .card-back {
+    margin-bottom: 0.5rem;
+  }
+
+  .card-detail {
+    column-gap: 1.25rem;
+    /* Everything above the art, the gap under it, and the card's own 5:7: the
+       whole card is on screen before anything is scrolled. */
+    grid-template-columns:
+      min(max(8rem, (100svh - 7rem) * 5 / 7), 40%)
+      minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas:
+      "art head"
+      "art text"
+      "art strip"
+      "art side"
+      "art more";
+  }
+
+  .card-main {
+    display: contents;
+  }
+
+  .card-art {
+    position: sticky;
+    top: calc(3.5rem + 0.75rem);
+  }
+
+  .card-strip,
+  .card-side {
+    margin-top: 1.25rem;
+  }
+}
+
+/* The arts on a phone: four across, as on every page of card art, and one row
+   of them — the fifth onwards is a swipe away, with its edge showing, rather
+   than another row between the card and its text. The padding is room for the
+   selected one's ring, which a scrolling box would cut off. */
+@media (pointer: coarse) and (max-width: 47.99rem),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .card-strip .art-strip {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min((100% - 3 * 0.375rem) / 4, 5.5rem);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin: -2px;
+    padding: 2px;
+  }
+
+  .card-strip .art-strip:has(> :nth-child(5)) {
+    grid-auto-columns: min((100% - 4 * 0.375rem) / 4.4, 5.5rem);
+  }
+
+  .card-strip .art-strip > * {
+    width: auto;
+  }
+}
+
 /**
  * A control that stays out of the way until you point at its tile: put
  * `hover-reveal` on the control and `group` on the tile.

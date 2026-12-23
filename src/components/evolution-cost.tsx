@@ -1,4 +1,4 @@
-import { colorHex } from "@/lib/games";
+import { colorSwatch } from "@/lib/games";
 
 /**
  * The digivolve cost line, split back into one row per colour.
@@ -71,7 +71,7 @@ export function EvolutionCost({ value }: { value: string }) {
           <span
             aria-hidden
             className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ background: colorHex(c) }}
+            style={colorSwatch(c)}
           />
           {c}
           {parsed.rest ? (

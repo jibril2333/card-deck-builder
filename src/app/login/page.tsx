@@ -7,7 +7,7 @@ import { getMessages } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
   const m = await getMessages();
-  return { title: `${m.auth.login} · DCG Deck Builder` };
+  return { title: m.auth.login };
 }
 export const dynamic = "force-dynamic";
 

@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-import { colorHex } from "@/lib/games";
+import { colorSwatch } from "@/lib/games";
 import { splitTerms } from "@/lib/search-terms";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -119,7 +119,7 @@ export function ActiveFilters({
               {spec.colorChips ? (
                 <span
                   className="w-2 h-2 rounded-full"
-                  style={{ background: colorHex(value) }}
+                  style={colorSwatch(value)}
                 />
               ) : null}
               <span className="opacity-70">{spec.label}:</span> {value}

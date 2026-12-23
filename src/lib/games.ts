@@ -82,3 +82,23 @@ export function colorHex(c?: string | null): string {
   if (!c) return COLOR_HEX.Unknown;
   return COLOR_HEX[c] ?? COLOR_HEX.Unknown;
 }
+
+/**
+ * The style of anything filled with a card's colour — the dots, the bars.
+ *
+ * Black is the exception: its `colorHex`, chosen to be a deck's accent, is the
+ * colour of the panels these sit on. Here it is an actual black, outlined —
+ * with the panel's own colour inside, the outline alone reads as an empty
+ * circle.
+ */
+export function colorSwatch(c?: string | null): {
+  background: string;
+  boxShadow?: string;
+} {
+  return c === "Black"
+    ? {
+        background: "#000",
+        boxShadow: "inset 0 0 0 1px var(--color-muted-fg)",
+      }
+    : { background: colorHex(c) };
+}

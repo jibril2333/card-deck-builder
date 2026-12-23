@@ -6,9 +6,20 @@ import { getLocale } from "@/lib/i18n/server";
 import { GroupEditor } from "@/components/group-editor";
 import { PoolTable } from "@/components/pool-table";
 import { PoolSwap } from "@/components/pool-swap";
-import { requirePageUser } from "@/lib/auth/session";
+import { getCurrentUser, requirePageUser } from "@/lib/auth/session";
 import * as digimon from "@/lib/db/digimon";
 import { getMessages } from "@/lib/i18n/server";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ game: string; id: string }>;
+}) {
+  const { id } = await params;
+  const me = await getCurrentUser();
+  // A group is its owner's alone, its name included.
+  return { title: me ? digimon.getGroup(me.id, id)?.name : undefined };
+}
 
 export const dynamic = "force-dynamic";
 

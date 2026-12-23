@@ -10,7 +10,7 @@ import {
   adjustDeckCardPurchasedAction,
   setDeckCardPurchasedAction,
 } from "@/app/[game]/actions";
-import { colorHex } from "@/lib/games";
+import { colorSwatch } from "@/lib/games";
 import { CardPriceInput } from "@/components/card-price-input";
 import { useCardPreview } from "@/components/card-preview";
 import { SearchTargets } from "@/components/search-targets";
@@ -265,7 +265,7 @@ function TileCaption({ card }: { card: DeckCardData }) {
         {card.color ? (
           <span
             className="chip-dot shrink-0"
-            style={{ background: colorHex(card.color) }}
+            style={colorSwatch(card.color)}
           />
         ) : null}
         <span className="truncate">{card.code}</span>

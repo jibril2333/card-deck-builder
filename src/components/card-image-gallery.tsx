@@ -43,15 +43,17 @@ export function CardImageGallery({
 
   if (!variants.length) {
     return (
-      <div className="card-thumb max-w-[300px] mx-auto md:mx-0 border border-[var(--color-border)] flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
+      <div className="card-art card-thumb border border-[var(--color-border)] flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
         no image
       </div>
     );
   }
   const cur = variants[Math.min(active, variants.length - 1)];
 
+  // `card-gallery` has no box of its own: the art and the strip are each placed
+  // by the card page's grid.
   return (
-    <div className="space-y-2">
+    <div className="card-gallery">
       <button
         type="button"
         onClick={() => setLightboxOpen(true)}
@@ -60,14 +62,14 @@ export function CardImageGallery({
            default, and on iOS Safari `display:block` doesn't override that.
            Without an explicit width the box collapses to ~0 until the image
            loads, so aspect-ratio renders it tiny and it "grows" on relayout.
-           Filling the container (capped at 300px) keeps the box stable. */
-        className="card-thumb w-full max-w-[300px] mx-auto md:mx-0 border border-[var(--color-border)] cursor-zoom-in block hover:border-[var(--color-fg)] transition-colors"
+           Filling its grid column keeps the box stable. */
+        className="card-art card-thumb w-full border border-[var(--color-border)] cursor-zoom-in block hover:border-[var(--color-fg)] transition-colors"
       >
         <img src={cur.image_url} alt={name} referrerPolicy="no-referrer" />
       </button>
 
       {variants.length > 1 ? (
-        <div>
+        <div className="card-strip">
           <div className="text-[10px] uppercase tracking-wide text-[var(--color-muted-fg)] mb-1">
             {m.card.altArts(variants.length)}
             {/* The CN/JP cardlists lag behind on alt arts, so we fall back to
@@ -82,7 +84,7 @@ export function CardImageGallery({
               </span>
             ) : null}
           </div>
-          <div className="art-strip max-w-[300px] mx-auto md:mx-0">
+          <div className="art-strip">
             {variants.map((v, i) => {
               const isActive = i === active;
               const foreign = !!(cardLang && v.lang && v.lang !== cardLang);

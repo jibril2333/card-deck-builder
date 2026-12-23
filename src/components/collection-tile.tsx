@@ -7,7 +7,7 @@ import {
   adjustCardCollectionAction,
   setCardCollectionAction,
 } from "@/app/[game]/actions";
-import { colorHex } from "@/lib/games";
+import { colorSwatch } from "@/lib/games";
 import { RestrictionBadge, type Restriction } from "@/components/restriction-badge";
 
 /**
@@ -130,7 +130,7 @@ export function CollectionTile({
             {card.color ? (
               <span
                 className="chip-dot shrink-0"
-                style={{ background: colorHex(card.color) }}
+                style={colorSwatch(card.color)}
               />
             ) : null}
             <span className="truncate">{card.code}</span>

@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Input, Select } from "@/components/ui/input";
-import { colorHex } from "@/lib/games";
+import { colorSwatch } from "@/lib/games";
 import { useComposition } from "@/lib/use-composition";
 import { useDebouncedField } from "@/lib/use-debounced-field";
 import { useI18n } from "@/lib/i18n/client";
@@ -563,7 +563,7 @@ function MultiField({
               {field.colorChips ? (
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: colorHex(o) }}
+                  style={colorSwatch(o)}
                 />
               ) : null}
               {o}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isGameId, type GameId, colorHex } from "@/lib/games";
+import { isGameId, type GameId, colorSwatch } from "@/lib/games";
 import { getLocale } from "@/lib/i18n/server";
 import { splitSetNames } from "@/lib/card-sets";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,19 @@ import { getCurrentUser } from "@/lib/auth/session";
 import * as digimon from "@/lib/db/digimon";
 import { SHOPS, shopSearchUrl, type ShopId } from "@/lib/shops";
 import { getMessages } from "@/lib/i18n/server";
+
+/** "亚古兽 BT1-010", the name in the language the page shows it in. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ game: string; code: string[] }>;
+}) {
+  const { code } = await params;
+  const card = digimon.getCardByCode(code.map(decodeURIComponent).join("/"));
+  if (!card) return {};
+  const t = digimon.getCardTranslation(card.code, await getLocale());
+  return { title: `${t?.name || card.name} ${card.code}` };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -168,10 +181,10 @@ async function DetailShell({
   const m = await getMessages();
   return (
     <>
-      <main className="w-full mx-auto max-w-6xl px-4 sm:px-6 py-6">
+      <main className="card-page w-full mx-auto max-w-6xl px-4 sm:px-6 py-6">
         <BackLink
           fallback={`/${game}`}
-          className="text-sm text-[var(--color-muted-fg)] hover:text-[var(--color-fg)] inline-flex items-center gap-1 mb-4"
+          className="card-back text-sm text-[var(--color-muted-fg)] hover:text-[var(--color-fg)] inline-flex items-center gap-1 mb-4"
         >
           {m.card.back}
         </BackLink>
@@ -243,7 +256,7 @@ async function StatRow({ card, fields }: { card: CardView; fields: FieldKey[] })
   const stats = fields.filter((f) => STAT_FIELDS.includes(f));
   if (stats.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-x-10 gap-y-3 p-3 rounded-lg bg-[var(--color-muted)] border border-[var(--color-border)]">
+    <div className="flex flex-wrap gap-x-4 sm:gap-x-10 gap-y-3 p-3 rounded-lg bg-[var(--color-muted)] border border-[var(--color-border)]">
       {stats.map((f) => (
         <Stat
           key={f}
@@ -381,7 +394,7 @@ async function DualFace({
             <span
               aria-hidden
               className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ background: colorHex(c) }}
+              style={colorSwatch(c)}
             />
             {c}
           </span>
@@ -484,130 +497,139 @@ async function DigimonDetail({
   const m = await getMessages();
   const shown = visibleFields(card);
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-6">
-      <div className="space-y-3">
-        <CardImageGallery
-          name={card.name}
-          variants={variants}
-          defaultVariant={defaultVariant}
-          cardLang={cardLang}
-        />
-        {/* Everything in this panel is conditional, so the panel has to be
-            too — an anonymous reader looking at a card with no market listings
-            and no price got an empty bordered box. */}
-        {!readonly ||
-        marketListings.length > 0 ||
-        pao.base ||
-        pao.parallel ||
-        price != null ? (
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 space-y-3">
-          <MarketListingsBlock listings={marketListings} code={card.code} />
-          <PaoPriceBlock pao={pao} code={card.code} />
-          {readonly ? (
-            price != null ? (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-[var(--color-muted-fg)]">
-                  {m.card.expectedPrice}
-                </span>
-                <span className="font-mono tabular-nums">¥{price}</span>
+    // Where each part goes is `.card-detail` in globals.css: a phone, a phone
+    // on its side and a wide screen put these same parts in different places.
+    <div className="card-detail">
+      <CardImageGallery
+        name={card.name}
+        variants={variants}
+        defaultVariant={defaultVariant}
+        cardLang={cardLang}
+      />
+
+      <div className="card-main">
+        <div className="card-head space-y-3">
+          <div>
+            <div className="text-xs font-mono text-[var(--color-muted-fg)]">
+              {card.code}
+            </div>
+            <h1 className="text-xl md:text-2xl font-bold leading-tight wrap-anywhere">
+              {card.name}
+            </h1>
+            {subName ? (
+              <div className="text-sm text-[var(--color-muted-fg)] mt-0.5">
+                {subName}
               </div>
-            ) : null
-          ) : (
-            <>
-              {owned ? <OwnedRow code={card.code} owned={owned} /> : null}
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--color-muted-fg)] shrink-0">
-                  {m.card.expectedPrice}
+            ) : null}
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              {card.color ? (
+                <span className="chip">
+                  <span
+                    className="chip-dot"
+                    style={colorSwatch(card.color)}
+                  />
+                  {card.color}
                 </span>
-                <CardPriceInput
-                  game="digimon"
-                  cardId={card.id}
-                  price={price}
-                  className="w-28"
-                />
-              </div>
-              <AddToDeck game="digimon" cardId={card.id} decks={decks} />
-            </>
-          )}
+              ) : null}
+              {card.color2 ? (
+                <span className="chip">
+                  <span
+                    className="chip-dot"
+                    style={colorSwatch(card.color2)}
+                  />
+                  {card.color2}
+                </span>
+              ) : null}
+              {card.card_type ? <Badge>{card.card_type}</Badge> : null}
+              {card.rarity ? <Badge>{card.rarity}</Badge> : null}
+            </div>
+          </div>
+          <StatRow card={card} fields={shown} />
         </div>
-        ) : null}
+
+        <div className="card-text space-y-5">
+          {/* Everything below is driven by `visibleFields`, so a card only ever
+              shows the fields its own type prints — plus any field that
+              unexpectedly holds a value, which is kept rather than hidden. */}
+          <IdentityBlock card={card} fields={shown} />
+          <DigivolveBlock card={card} fields={shown} />
+
+          {TEXT_BLOCKS.filter((f) => shown.includes(f)).map((f) => (
+            <EffectBlock
+              key={f}
+              label={m.card.fields[f]}
+              text={card[FIELD_SOURCE[f].base] as string | null}
+              />
+          ))}
+
+          <DualFace card={card} />
+
+          <LinkFace card={card} />
+        </div>
+
+        <div className="card-more space-y-5">
+          <SetList sets={splitSetNames(card.set_names)} />
+
+          <CardRulings rulings={rulings} />
+
+          <div className="grid grid-cols-2 gap-3 text-xs text-[var(--color-muted-fg)] pt-3 border-t border-[var(--color-border)]">
+            <Stat label={m.card.artist} value={card.artist} />
+            {card.source_url ? (
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[10px] uppercase tracking-wide">{m.card.source}</span>
+                <a
+                  href={card.source_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm underline truncate"
+                >
+                  {m.card.viewPage}
+                </a>
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
 
-      <div className="space-y-5">
-        <div>
-          <div className="text-xs font-mono text-[var(--color-muted-fg)]">
-            {card.code}
-          </div>
-          <h1 className="text-2xl font-bold leading-tight">{card.name}</h1>
-          {subName ? (
-            <div className="text-sm text-[var(--color-muted-fg)] mt-0.5">
-              {subName}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-1.5 mt-2">
-            {card.color ? (
-              <span className="chip">
-                <span
-                  className="chip-dot"
-                  style={{ background: colorHex(card.color) }}
-                />
-                {card.color}
+      {/* Everything in this panel is conditional, so the panel has to be
+          too — an anonymous reader looking at a card with no market listings
+          and no price got an empty bordered box. */}
+      {!readonly ||
+      marketListings.length > 0 ||
+      pao.base ||
+      pao.parallel ||
+      price != null ? (
+      <div className="card-side rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 space-y-3">
+        <MarketListingsBlock listings={marketListings} code={card.code} />
+        <PaoPriceBlock pao={pao} code={card.code} />
+        {readonly ? (
+          price != null ? (
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[var(--color-muted-fg)]">
+                {m.card.expectedPrice}
               </span>
-            ) : null}
-            {card.color2 ? (
-              <span className="chip">
-                <span
-                  className="chip-dot"
-                  style={{ background: colorHex(card.color2) }}
-                />
-                {card.color2}
-              </span>
-            ) : null}
-            {card.card_type ? <Badge>{card.card_type}</Badge> : null}
-            {card.rarity ? <Badge>{card.rarity}</Badge> : null}
-          </div>
-        </div>
-
-        {/* Everything below is driven by `visibleFields`, so a card only ever
-            shows the fields its own type prints — plus any field that
-            unexpectedly holds a value, which is kept rather than hidden. */}
-        <StatRow card={card} fields={shown} />
-        <IdentityBlock card={card} fields={shown} />
-        <DigivolveBlock card={card} fields={shown} />
-
-        {TEXT_BLOCKS.filter((f) => shown.includes(f)).map((f) => (
-          <EffectBlock
-            key={f}
-            label={m.card.fields[f]}
-            text={card[FIELD_SOURCE[f].base] as string | null}
-            />
-        ))}
-
-        <DualFace card={card} />
-
-        <LinkFace card={card} />
-
-        <SetList sets={splitSetNames(card.set_names)} />
-
-        <CardRulings rulings={rulings} />
-
-        <div className="grid grid-cols-2 gap-3 text-xs text-[var(--color-muted-fg)] pt-3 border-t border-[var(--color-border)]">
-          <Stat label={m.card.artist} value={card.artist} />
-          {card.source_url ? (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[10px] uppercase tracking-wide">{m.card.source}</span>
-              <a
-                href={card.source_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm underline truncate"
-              >
-                {m.card.viewPage}
-              </a>
+              <span className="font-mono tabular-nums">¥{price}</span>
             </div>
-          ) : null}
-        </div>
+          ) : null
+        ) : (
+          <>
+            {owned ? <OwnedRow code={card.code} owned={owned} /> : null}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--color-muted-fg)] shrink-0">
+                {m.card.expectedPrice}
+              </span>
+              <CardPriceInput
+                game="digimon"
+                cardId={card.id}
+                price={price}
+                className="w-28"
+              />
+            </div>
+            <AddToDeck game="digimon" cardId={card.id} decks={decks} />
+          </>
+        )}
       </div>
+      ) : null}
     </div>
   );
 }

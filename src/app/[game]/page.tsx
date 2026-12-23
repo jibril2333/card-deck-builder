@@ -17,6 +17,17 @@ import { ActiveFilters, type ChipSpec } from "@/components/active-filters";
 import * as digimon from "@/lib/db/digimon";
 import { getMessages } from "@/lib/i18n/server";
 
+/** The keyword first: with several searches open, it is what differs. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsRecord>;
+}) {
+  const m = await getMessages();
+  const q = pickStr(await searchParams, "q")?.trim();
+  return { title: q ? `${q} · ${m.nav.search}` : m.nav.search };
+}
+
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 60;

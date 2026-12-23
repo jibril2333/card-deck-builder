@@ -1,11 +1,16 @@
 import { notFound } from "next/navigation";
-import { isGameId, colorHex } from "@/lib/games";
+import { isGameId, colorSwatch } from "@/lib/games";
 import { KEYWORDS } from "@/lib/keywords";
 import * as digimon from "@/lib/db/digimon";
 import { KEYWORD_CHIP, SPECIAL_CHIP } from "@/components/effect-text";
 import { getLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/locale";
 import { getMessages } from "@/lib/i18n/server";
+
+export async function generateMetadata() {
+  const m = await getMessages();
+  return { title: m.nav.about };
+}
 
 export default async function AboutPage({
   params,
@@ -73,7 +78,7 @@ function ColorList({ colors }: { colors: string[] }) {
     <div className="flex flex-wrap gap-1.5 not-prose">
       {colors.map((c) => (
         <span key={c} className="chip">
-          <span className="chip-dot" style={{ background: colorHex(c) }} />
+          <span className="chip-dot" style={colorSwatch(c)} />
           {c}
         </span>
       ))}

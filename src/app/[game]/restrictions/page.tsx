@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isGameId, colorHex } from "@/lib/games";
+import { isGameId, colorSwatch } from "@/lib/games";
 import { getLocale } from "@/lib/i18n/server";
 import { RestrictionBadge } from "@/components/restriction-badge";
 import * as digimon from "@/lib/db/digimon";
 import { getMessages } from "@/lib/i18n/server";
+
+export async function generateMetadata() {
+  const m = await getMessages();
+  return { title: m.nav.restrictions };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -277,7 +282,7 @@ async function RestrictionCard({ row, game }: { row: Row; game: string }) {
           {row.card_color ? (
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ background: colorHex(row.card_color) }}
+              style={colorSwatch(row.card_color)}
             />
           ) : null}
           <div className="text-[9px] sm:text-[10px] font-mono text-[var(--color-muted-fg)] truncate flex-1">
@@ -443,7 +448,7 @@ async function PairCard({
           {color ? (
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ background: colorHex(color) }}
+              style={colorSwatch(color)}
             />
           ) : null}
           <div className="text-[10px] font-mono text-[var(--color-muted-fg)] truncate flex-1">

@@ -23,7 +23,7 @@ import { getMessages } from "@/lib/i18n/server";
  */
 export async function generateMetadata() {
   const m = await getMessages();
-  return { title: `${m.nav.settings} · DCG Deck Builder` };
+  return { title: m.nav.settings };
 }
 export const dynamic = "force-dynamic";
 

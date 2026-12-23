@@ -10,6 +10,13 @@ import * as digimon from "@/lib/db/digimon";
 import { deckIsComplete } from "@/lib/deck-legality";
 import { getMessages } from "@/lib/i18n/server";
 
+export async function generateMetadata() {
+  const m = await getMessages();
+  // As on the page: signed out, none of these decks are yours.
+  const me = await getCurrentUser();
+  return { title: me ? m.nav.decks : m.decks.browseTitle };
+}
+
 export const dynamic = "force-dynamic";
 
 export default async function DecksPage({

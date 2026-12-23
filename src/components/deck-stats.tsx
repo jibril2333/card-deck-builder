@@ -1,6 +1,11 @@
 import { getMessages } from "@/lib/i18n/server";
 
-type StatBar = { label: string; value: number; color?: string };
+type StatBar = {
+  label: string;
+  value: number;
+  /** The fill of the bar and of the dot beside its label; see colorSwatch. */
+  swatch?: { background: string; boxShadow?: string };
+};
 export type StatPanel = { title: string; bars: StatBar[] };
 
 /**
@@ -40,10 +45,10 @@ function Panel({ panel }: { panel: StatPanel }) {
             title={`${b.label}: ${b.value}`}
           >
             <span className="text-[11px] text-[var(--color-muted-fg)] w-16 shrink-0 truncate flex items-center gap-1">
-              {b.color ? (
+              {b.swatch ? (
                 <span
                   className="inline-block w-2 h-2 rounded-full shrink-0"
-                  style={{ background: b.color }}
+                  style={b.swatch}
                 />
               ) : null}
               <span className="truncate">{b.label}</span>
@@ -58,7 +63,8 @@ function Panel({ panel }: { panel: StatPanel }) {
                   // A 3px stub keeps a small-but-real value visible; a zero
                   // has to draw nothing, or an empty rung looks occupied.
                   minWidth: b.value > 0 ? 3 : 0,
-                  background: b.color ?? "var(--color-accent)",
+                  background: "var(--color-accent)",
+                  ...b.swatch,
                 }}
               />
             </span>

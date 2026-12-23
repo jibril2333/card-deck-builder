@@ -6,8 +6,9 @@
  * read the plan directly, so a rule that changes shows up as a failing
  * assertion rather than as a missing row somewhere.
  */
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { buildSearchQuery } from "@/lib/db/card-search";
+import { buildSearchQuery, type DigimonFilters } from "@/lib/db/card-search";
 
 /** Collapse whitespace so assertions can be written the way SQL reads. */
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -196,5 +197,54 @@ describe("paging", () => {
     expect([p.limit, p.offset]).toEqual([12, 24]);
     expect(p.countSql).not.toContain("LIMIT");
     expect(flat(p.countSql)).toContain("@color0");
+  });
+});
+
+describe("order", () => {
+  /** The codes a search returns, from the statement it really runs. */
+  function codes(filters: DigimonFilters): string[] {
+    const db = new Database(":memory:");
+    db.exec(`
+      CREATE TABLE cards (id TEXT, code TEXT, name TEXT, level INTEGER, image_url TEXT);
+      CREATE TABLE card_images (code TEXT, lang TEXT, variant TEXT, image_url TEXT);
+      CREATE TABLE card_translations (code TEXT, lang TEXT, name TEXT, name_kana TEXT);
+      CREATE TABLE card_sets (code TEXT, release_order INTEGER);
+      INSERT INTO card_sets VALUES ('BT-27', 90), ('BT-01', 1);
+      INSERT INTO cards (id, code, name, level) VALUES
+        ('a', 'BT27-TOKEN', 'Hinukamuy', NULL),
+        ('b', 'BT27-010', 'Agumon', 3),
+        ('c', 'BT27-002', 'Tsunomon', 2),
+        ('d', 'BT1-010', 'Agumon', 3),
+        ('e', 'P-001', 'Agumon', 3),
+        ('f', 'TOKEN', 'Diaboromon', 6);
+    `);
+    const plan = buildSearchQuery(filters);
+    const rows = db
+      .prepare(plan.rowsSql)
+      .all({ ...plan.params, limit: plan.limit, offset: plan.offset });
+    db.close();
+    return (rows as { code: string }[]).map((r) => r.code);
+  }
+
+  it("is newest pack first, with the tokens after everything", () => {
+    const expected = [
+      "BT27-002",
+      "BT27-010",
+      "BT1-010",
+      "P-001",
+      "BT27-TOKEN",
+      "TOKEN",
+    ];
+    expect(codes({})).toEqual(expected);
+    expect(codes({ show_alt_arts: true })).toEqual(expected);
+  });
+
+  it("keeps the tokens last under any sort, in either direction", () => {
+    for (const sort_field of ["code", "name", "level"])
+      for (const sort_dir of ["asc", "desc"] as const)
+        expect(codes({ sort_field, sort_dir }).slice(-2).sort()).toEqual([
+          "BT27-TOKEN",
+          "TOKEN",
+        ]);
   });
 });

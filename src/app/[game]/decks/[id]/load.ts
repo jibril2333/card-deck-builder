@@ -17,14 +17,13 @@
  */
 
 import { notFound } from "next/navigation";
-import { isGameId, colorHex } from "@/lib/games";
+import { isGameId, colorHex, colorSwatch } from "@/lib/games";
 import { getLocale, getMessages } from "@/lib/i18n/server";
 import { splitSetNames } from "@/lib/card-sets";
 import { type DeckCardData } from "@/components/deck-card";
 import { computeDeckSearchTargets, type SearchGroup } from "@/lib/deck-search";
 import { type StatPanel } from "@/components/deck-stats";
 import { type Adjustment } from "@/components/deck-adjustments";
-import { colorHex as colorHexFn } from "@/lib/games";
 import {
   exportDeckText,
   exportDigimoncardIoUrl,
@@ -115,7 +114,7 @@ function buildDigimonStats(
       bars: tallyColors(cards).map((b) => ({
         ...b,
         label: b.label === MULTI_COLOR ? t.deckCards.multiColor : b.label,
-        color: b.label === MULTI_COLOR ? undefined : colorHexFn(b.label),
+        swatch: b.label === MULTI_COLOR ? undefined : colorSwatch(b.label),
       })),
     },
     {

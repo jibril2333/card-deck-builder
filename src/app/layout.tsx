@@ -6,8 +6,12 @@ import { getLocale } from "@/lib/i18n/server";
 import { I18nProvider } from "@/lib/i18n/client";
 
 export const metadata: Metadata = {
-  title: "DCG Deck Builder",
+  // Each page names itself; this is the site's name after it.
+  title: { default: "DCG Deck Builder", template: "%s · DCG Deck Builder" },
   description: "Search cards and build decks for the Digimon Card Game",
+  // The name under the icon on a phone's home screen, where a page title is cut
+  // off after a dozen letters. Not `capable`: that is the memory gauge's.
+  appleWebApp: { capable: false, title: "DCG Deck" },
 };
 
 /**

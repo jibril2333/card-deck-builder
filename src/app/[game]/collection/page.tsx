@@ -46,6 +46,11 @@ import { requirePageUser } from "@/lib/auth/session";
 import * as digimon from "@/lib/db/digimon";
 import { getMessages } from "@/lib/i18n/server";
 
+export async function generateMetadata() {
+  const m = await getMessages();
+  return { title: m.nav.collection };
+}
+
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 60;
