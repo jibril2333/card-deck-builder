@@ -49,6 +49,17 @@
   }
 }
 
+/**
+ * `sideways:` — a phone on its side, where height runs out long before width.
+ * The same landscape screens as the search bar's rule further down.
+ */
+@custom-variant sideways {
+  @media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+    (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+    @slot;
+  }
+}
+
 @custom-variant desktop {
   @media (min-width: 64rem), (pointer: fine) and (min-width: 48rem) {
     @slot;

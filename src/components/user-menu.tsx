@@ -76,7 +76,7 @@ export function UserMenu({
         // button" is below the viewport: it used to render 128px tall starting
         // 12px from the bottom edge, i.e. 116px of it off-screen.
         <div
-          className={`absolute bottom-full mb-1 w-56 ${compact ? "left-0 lg:left-auto lg:right-0" : "right-0"} rounded-md border border-[var(--color-border)] bg-[var(--color-card)] shadow-lg overflow-hidden z-50`}
+          className={`absolute bottom-full mb-1 w-56 ${compact ? "left-0 lg:left-auto lg:right-0" : "right-0 sideways:left-0 sideways:right-auto"} rounded-md border border-[var(--color-border)] bg-[var(--color-card)] shadow-lg overflow-hidden z-50`}
         >
           <div className="px-3 py-2 border-b border-[var(--color-border)]">
             <div className="text-sm font-medium truncate">

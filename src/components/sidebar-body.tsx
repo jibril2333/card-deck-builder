@@ -98,11 +98,16 @@ export function SidebarBody({
    * from "in the drawer".
    */
   const navList = (rail: boolean) => (
-    <nav className="flex flex-col gap-0.5">
+    <nav
+      className={cn(
+        "flex flex-col gap-0.5",
+        !rail && "sideways:grid sideways:grid-cols-2",
+      )}
+    >
       <div
         className={cn(
           "px-2 pb-1 text-[10px] uppercase tracking-wider text-[var(--color-muted-fg)]",
-          rail && "hidden lg:block",
+          rail ? "hidden lg:block" : "sideways:hidden",
         )}
       >
         {m.nav.menu}
@@ -143,7 +148,7 @@ export function SidebarBody({
 
   /** The drawer's footer: always the full-width version. */
   const footer = (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 sideways:flex-row sideways:items-center">
       <CardLangSwitcher />
       {user ? (
         <UserMenu user={user} />
@@ -237,8 +242,12 @@ export function SidebarBody({
               pinned at the top, ONLY the nav scrolls, footer pinned at the
               bottom. Scrolling the whole drawer instead pushes the last nav
               item and the footer past the fold on short viewports (a phone in
-              landscape is ~375px tall — the 6th item landed at y=349). */}
-          <div className="relative w-64 max-w-[80%] h-full bg-[var(--color-card)] border-r border-[var(--color-border)] px-3 py-4 flex flex-col gap-4">
+              landscape is ~375px tall — the 6th item landed at y=349).
+
+              On a phone held sideways one column shows four of the seven
+              entries and gives no sign of the rest, so there the drawer is
+              wider: two columns, with the footer on one line. */}
+          <div className="relative w-64 sideways:w-[28rem] max-w-[80%] h-full bg-[var(--color-card)] border-r border-[var(--color-border)] px-3 py-4 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <SiteBrand />
               <button
