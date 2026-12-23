@@ -77,6 +77,10 @@ npx tsx scripts/refresh-daemon.ts --once prices   # 价格另跑,约 1 小时
 
 再邀请别人注册,用宿主机上的 `npx tsx scripts/invite.ts` 生成一次性邀请码。
 
+镜像自带 [Homepage](https://gethomepage.dev) 的分组、名称和图标标签,会自动出现在同一台
+Docker 主机的 Homepage 上。点击后打开的网址由部署方设置:在容器上加标签
+`homepage.href`;其余标签写在容器上时会覆盖镜像里的值。
+
 ## 配置
 
 复制 `.env.example` 到 `.env.local` 并调整路径:
