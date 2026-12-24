@@ -33,6 +33,12 @@ export const CAPABILITIES = [
   "deck_manage",
   /** `POST /decks/import` makes a deck out of pasted text. */
   "deck_import",
+  /** 共享卡池: `/pools`. */
+  "pools",
+  /** `GET /decks/missing`. */
+  "missing_cards",
+  /** Owned copies per printing: `/collection`, `/cards/{id}/collection`. */
+  "collection",
   /** `GET /decks/{id}/export` returns the canonical decklist text. */
   "export_text",
 ] as const;

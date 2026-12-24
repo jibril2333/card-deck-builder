@@ -548,12 +548,7 @@ export const setPoolCardOwnedAction = formAction(
     const { group_id: groupId, card_id: cardId } = input;
     // Ownership: getGroup returns undefined unless the caller owns the group.
     if (!digimon.getGroup(me.id, groupId)) throw new Error("not found");
-    const members = digimon.groupMemberDeckIds(groupId);
-    const capped = Math.min(
-      input.owned,
-      digimon.maxNeedForCard(members, cardId),
-    );
-    digimon.reconcilePoolCard(members, cardId, capped);
+    deckWrite.setPoolCardOwned(groupId, cardId, input.owned);
     bumpGroups(game, groupId);
   },
 );

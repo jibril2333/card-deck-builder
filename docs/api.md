@@ -7,10 +7,12 @@ repositories editing one contract is how the two halves stop agreeing.
 
 The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/cards`,
 `/cards/filters`, `/cards/new`, `/cards/{id}`, `/cards/{id}/prices`
-(GET/PATCH), `/sets`, `/decks` (GET/POST), `/decks/import` (POST),
-`/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
-`/decks/{id}/export`. Everything except `/meta` and the login needs
-`Authorization: Bearer <token>`.
+(GET/PATCH), `/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`,
+`/decks` (GET/POST), `/decks/import` (POST), `/decks/missing`, `/decks/{id}`
+(GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
+`/decks/{id}/export`, `/pools` (GET/POST), `/pools/{id}`
+(GET/PATCH/DELETE), `/pools/{id}/cards/{card_id}` (PUT). Everything except
+`/meta` and the login needs `Authorization: Bearer <token>`.
 
 A phone keeps the version of the app it was given. Add fields and endpoints
 freely; do not rename, remove or change the meaning of one that is out.
@@ -63,15 +65,22 @@ Four decisions carry the rest of it:
   each with `requested`, `actual` and a sentence to display.
 
 `POST /decks` takes the new deck's UUID from the client (`client_request_id`)
-and returns 201 once, then 200 with the same deck for every retry. A phone
+and returns 201 once, then 200 with the same deck for every retry; `POST
+/pools` does the same. A phone
 that loses the response cannot otherwise tell "created" from "not created",
 and both blind recoveries are wrong.
+
+A count on the shelf (`/cards/{id}/collection`) and a pool's held count are
+set outright, not moved by a delta, so a retry changes nothing and neither
+needs a revision. The shelf counts Japanese printings, as the website's does:
+its pictures are the Japanese ones whatever `art_lang` says.
 
 `tests/e2e/api-v1.spec.ts` drives all of this over HTTP, including a test
 that every response's keys match the published schema exactly — a contract
 document that drifts from the server is worse than none.
 `tests/e2e/api-v1-manage.spec.ts` covers appearance, import and deletion,
-`tests/e2e/api-v1-cards.spec.ts` the filters, new cards and prices.
+`tests/e2e/api-v1-cards.spec.ts` the filters, new cards and prices,
+`tests/e2e/api-v1-collection.spec.ts` the shelf, pools and missing cards.
 `tests/e2e/api-v1-pool.spec.ts` makes a pool in the browser and edits it over
 HTTP, which is the actual arrangement and also proves the two surfaces share
 one implementation.

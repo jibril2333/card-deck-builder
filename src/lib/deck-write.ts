@@ -159,3 +159,17 @@ export function adjustCardPurchased(
   }
   return result(userId, deckId, cardId, peers);
 }
+
+/**
+ * Set a pool's shared held count for one card, capped at what the deck that
+ * runs the most of it needs. The caller has checked whose pool it is.
+ */
+export function setPoolCardOwned(
+  groupId: string,
+  cardId: string,
+  owned: number,
+): void {
+  const members = digimon.groupMemberDeckIds(groupId);
+  const capped = Math.min(owned, digimon.maxNeedForCard(members, cardId));
+  digimon.reconcilePoolCard(members, cardId, capped);
+}

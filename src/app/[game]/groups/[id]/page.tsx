@@ -8,6 +8,7 @@ import { PoolTable } from "@/components/pool-table";
 import { PoolSwap } from "@/components/pool-swap";
 import { getCurrentUser, requirePageUser } from "@/lib/auth/session";
 import * as digimon from "@/lib/db/digimon";
+import { poolRows, poolTotals } from "@/lib/pool-rows";
 import { getMessages } from "@/lib/i18n/server";
 
 export async function generateMetadata({
@@ -68,32 +69,22 @@ export default async function GroupPage({
 
   const memberDecks = group.decks;
 
-  // Split egg vs main, sort: most-shared first, then biggest need, then code.
-  const decorate = pool.map((c) => {
-    const deckCount = Object.keys(c.perDeck).length;
-    const missing = Math.max(0, c.need - c.owned);
+  const decorate = poolRows(pool).map((c) => {
     const t = tMap.get(c.code);
     return {
       ...c,
       name: t?.name ?? c.name,
       image_url: t?.image_url ?? c.image_url,
-      deckCount,
-      missing,
     };
   });
-  decorate.sort(
-    (a, b) =>
-      b.deckCount - a.deckCount ||
-      b.need - a.need ||
-      a.code.localeCompare(b.code),
-  );
   const eggs = decorate.filter((c) => c.card_type === "Digi-Egg");
   const mains = decorate.filter((c) => c.card_type !== "Digi-Egg");
-
-  const needTotal = decorate.reduce((s, c) => s + c.need, 0);
-  const separateTotal = decorate.reduce((s, c) => s + c.separate, 0);
-  const saved = separateTotal - needTotal;
-  const missingTotal = decorate.reduce((s, c) => s + c.missing, 0);
+  const {
+    need: needTotal,
+    separate: separateTotal,
+    saved,
+    missing: missingTotal,
+  } = poolTotals(decorate);
 
   return (
     <>

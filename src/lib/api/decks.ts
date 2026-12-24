@@ -119,8 +119,11 @@ export function clientRequestId(body: Record<string, unknown>): string {
   return id;
 }
 
+const deckOwner = (id: string) => digimon.getDeck(id)?.user_id;
+
 /**
- * Run `create` unless this id already made a deck; answers whether it ran.
+ * Run `create` unless this id already made a deck — or whatever `ownerOf`
+ * looks up; answers whether it ran.
  *
  * A retry leaves the deck as it stands — a create must not undo edits made
  * between the lost response and this request.
@@ -129,15 +132,16 @@ export function createOnce(
   id: string,
   meId: string,
   create: () => void,
+  ownerOf: (id: string) => string | null | undefined = deckOwner,
 ): boolean {
   return getDB("digimon")
     .transaction((): boolean => {
-      const existing = digimon.getDeck(id);
-      if (!existing) {
+      const owner = ownerOf(id);
+      if (owner === undefined) {
         create();
         return true;
       }
-      if (existing.user_id !== meId) {
+      if (owner !== meId) {
         throw new ApiError("ID_CONFLICT", "这个 id 已被占用,请换一个重试。");
       }
       return false;

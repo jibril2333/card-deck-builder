@@ -83,14 +83,25 @@ export function createPools(db: DbFn) {
     return { ...g, decks };
   }
 
-  function createGroup(currentUserId: string, name: string): string {
-    const id = crypto.randomUUID();
+  function createGroup(
+    currentUserId: string,
+    name: string,
+    id: string = crypto.randomUUID(),
+  ): string {
     db()
       .prepare(
         `INSERT INTO user.deck_groups (id, name, user_id) VALUES (?, ?, ?)`,
       )
       .run(id, name, currentUserId);
     return id;
+  }
+
+  /** Whose group it is, or undefined when there is none by that id. */
+  function groupOwner(groupId: string): string | undefined {
+    const g = db()
+      .prepare(`SELECT user_id FROM user.deck_groups WHERE id = ?`)
+      .get(groupId) as { user_id: string } | undefined;
+    return g?.user_id;
   }
 
   function renameGroup(
@@ -424,6 +435,7 @@ export function createPools(db: DbFn) {
     listGroups,
     getGroup,
     createGroup,
+    groupOwner,
     renameGroup,
     deleteGroup,
     setGroupDecks,

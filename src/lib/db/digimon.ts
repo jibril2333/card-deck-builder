@@ -190,6 +190,15 @@ export function getCardById(id: string): DigimonCard | undefined {
     DigimonCard | undefined;
 }
 
+export function getCardsByIds(ids: string[]): Map<string, DigimonCard> {
+  const rows = db()
+    .prepare(
+      `SELECT * FROM cards WHERE id IN (${ids.map(() => "?").join(",")})`,
+    )
+    .all(...ids) as DigimonCard[];
+  return new Map(rows.map((c) => [c.id, c]));
+}
+
 export type CardImageVariant = {
   variant: string;
   image_url: string;
@@ -416,6 +425,7 @@ export const {
   listGroups,
   getGroup,
   createGroup,
+  groupOwner,
   renameGroup,
   deleteGroup,
   setGroupDecks,
