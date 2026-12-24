@@ -2390,6 +2390,153 @@
         }
       }
     },
+    "/restrictions": {
+      "get": {
+        "operationId": "listRestrictions",
+        "summary": "禁制限卡表。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restrictions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "REVISION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh",
+                "ja",
+                "en"
+              ],
+              "default": "zh"
+            }
+          },
+          {
+            "name": "art_lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh",
+                "ja",
+                "en"
+              ],
+              "default": "ja"
+            }
+          }
+        ]
+      }
+    },
     "/decks": {
       "get": {
         "operationId": "listDecks",
@@ -3610,6 +3757,147 @@
             }
           }
         }
+      }
+    },
+    "/decks/{deck_id}/stats": {
+      "get": {
+        "operationId": "getDeckStats",
+        "summary": "卡组分布:类型、等级、颜色、费用、特征、DP。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckStats"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "REVISION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh",
+                "ja",
+                "en"
+              ],
+              "default": "zh"
+            }
+          }
+        ]
       }
     },
     "/pools": {
@@ -6159,6 +6447,172 @@
           "items"
         ],
         "additionalProperties": false
+      },
+      "DeckStats": {
+        "type": "object",
+        "properties": {
+          "panels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "bars": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "color": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "卡牌颜色,如 Red;只有颜色一栏有。"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value",
+                      "color"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "bars"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "panels"
+        ],
+        "additionalProperties": false,
+        "description": "卡组分布,与网站卡组页相同。没有数据的栏目不返回。"
+      },
+      "RestrictedCard": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "card"
+        ],
+        "additionalProperties": false,
+        "description": "card 为 null 表示卡库中没有这个编号。"
+      },
+      "Restrictions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "card": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CardSummary"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "max_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "0 = 禁卡。"
+                },
+                "includes_parallel": {
+                  "type": "boolean",
+                  "description": "false = 异画不计入这条限制。"
+                }
+              },
+              "required": [
+                "code",
+                "card",
+                "max_count",
+                "includes_parallel"
+              ],
+              "additionalProperties": false
+            },
+            "description": "禁卡在前,其次按张数、编号。"
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "trigger": {
+                  "$ref": "#/components/schemas/RestrictedCard"
+                },
+                "banned": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RestrictedCard"
+                  }
+                }
+              },
+              "required": [
+                "trigger",
+                "banned"
+              ],
+              "additionalProperties": false
+            },
+            "description": "卡组中有 trigger 时,不能放入 banned 中的任何一张。"
+          },
+          "synced_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "pairs",
+          "synced_on"
+        ],
+        "additionalProperties": false,
+        "description": "禁制限卡表。"
       }
     }
   }

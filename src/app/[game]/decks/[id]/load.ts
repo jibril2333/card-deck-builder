@@ -17,12 +17,11 @@
  */
 
 import { notFound } from "next/navigation";
-import { isGameId, colorHex, colorSwatch } from "@/lib/games";
+import { isGameId, colorHex } from "@/lib/games";
 import { getLocale, getMessages } from "@/lib/i18n/server";
 import { splitSetNames } from "@/lib/card-sets";
 import { type DeckCardData } from "@/components/deck-card";
 import { computeDeckSearchTargets, type SearchGroup } from "@/lib/deck-search";
-import { type StatPanel } from "@/components/deck-stats";
 import { type Adjustment } from "@/components/deck-adjustments";
 import {
   exportDeckText,
@@ -31,7 +30,8 @@ import {
 } from "@/lib/deck-formats";
 import * as digimon from "@/lib/db/digimon";
 import { DECK_TARGET } from "@/lib/deck-legality";
-import { tallyColors, tallyLevels, MULTI_COLOR } from "@/lib/deck-tally";
+import { deckStats, type StatPanel } from "@/lib/deck-stats";
+import { tallyColors } from "@/lib/deck-tally";
 import { deckThemeCss } from "@/lib/deck-theme";
 import { computeDeckJogress } from "@/lib/jogress";
 import {
@@ -41,107 +41,6 @@ import {
 } from "@/lib/deck-version";
 import type { VersionOption } from "@/components/deck-version-picker";
 import type { JogressView } from "@/components/jogress-badge";
-import type { Messages } from "@/lib/i18n/messages";
-
-type RawDeckCard = {
-  card_type: string;
-  color?: string | null;
-  color2?: string | null;
-  level?: number | null;
-  play_cost?: number | null;
-  dp?: number | null;
-  digi_types?: string | null;
-  quantity: number;
-};
-
-/** Tally a key → summed quantity, return sorted bars. */
-function tally(
-  cards: RawDeckCard[],
-  keyFn: (c: RawDeckCard) => string | null | undefined,
-  opts: {
-    sort: "count" | "label-num";
-    limit?: number;
-    color?: (label: string) => string | undefined;
-  },
-): { label: string; value: number; color?: string }[] {
-  const m = new Map<string, number>();
-  for (const c of cards) {
-    const k = keyFn(c);
-    if (k === null || k === undefined || k === "") continue;
-    m.set(k, (m.get(k) ?? 0) + c.quantity);
-  }
-  let bars = [...m.entries()].map(([label, value]) => ({
-    label,
-    value,
-    color: opts.color?.(label),
-  }));
-  if (opts.sort === "count") {
-    bars.sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
-  } else {
-    bars.sort(
-      (a, b) =>
-        (parseFloat(a.label.replace(/[^\d.]/g, "")) || 0) -
-        (parseFloat(b.label.replace(/[^\d.]/g, "")) || 0),
-    );
-  }
-  if (opts.limit) bars = bars.slice(0, opts.limit);
-  return bars;
-}
-
-function buildDigimonStats(
-  cards: RawDeckCard[],
-  t: Messages,
-): StatPanel[] {
-  // Traits: split digi_types by "/"
-  const traitCards: RawDeckCard[] = [];
-  for (const c of cards) {
-    if (!c.digi_types) continue;
-    for (const t of c.digi_types.split("/")) {
-      const tt = t.trim();
-      if (tt) traitCards.push({ ...c, digi_types: tt });
-    }
-  }
-  return [
-    {
-      title: t.deck.statCardTypes,
-      bars: tally(cards, (c) => c.card_type, { sort: "count" }),
-    },
-    // Both of these keep a rule the generic `tally` can't express — empty
-    // rungs, and a card counting for more than one bucket. See lib/deck-tally.
-    { title: t.deck.statLevel, bars: tallyLevels(cards) },
-    {
-      title: t.deck.statColor,
-      bars: tallyColors(cards).map((b) => ({
-        ...b,
-        label: b.label === MULTI_COLOR ? t.deckCards.multiColor : b.label,
-        swatch: b.label === MULTI_COLOR ? undefined : colorSwatch(b.label),
-      })),
-    },
-    {
-      title: t.deck.statPlayCost,
-      bars: tally(
-        cards,
-        (c) => (c.play_cost != null ? `${c.play_cost} Cost` : null),
-        { sort: "label-num" },
-      ),
-    },
-    {
-      title: t.deck.statTraits,
-      bars: tally(traitCards, (c) => c.digi_types, {
-        sort: "count",
-        limit: 10,
-      }),
-    },
-    {
-      title: "DP",
-      bars: tally(
-        cards,
-        (c) => (c.dp != null && c.dp > 0 ? c.dp.toLocaleString() : null),
-        { sort: "label-num" },
-      ),
-    },
-  ];
-}
 
 type Loaded = {
   deck: {
@@ -395,19 +294,7 @@ export async function loadDeckView({ game, id, sp, me }: DeckViewParams) {
       card_type: c.card_type,
       quantity: c.quantity,
     })),
-    statsPanels: buildDigimonStats(
-      cards.map((c) => ({
-        card_type: c.card_type,
-        color: c.color,
-        color2: c.color2,
-        level: c.level,
-        play_cost: c.play_cost,
-        dp: c.dp,
-        digi_types: c.digi_types,
-        quantity: c.quantity,
-      })),
-      msgs,
-    ),
+    statsPanels: deckStats(cards, msgs),
     cover: coverCard
       ? (() => {
           // Japanese art: the covers picture the physical (JP) cards, and

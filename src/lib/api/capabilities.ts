@@ -39,6 +39,10 @@ export const CAPABILITIES = [
   "missing_cards",
   /** Owned copies per printing: `/collection`, `/cards/{id}/collection`. */
   "collection",
+  /** `GET /decks/{id}/stats`. */
+  "deck_stats",
+  /** `GET /restrictions`. */
+  "restrictions",
   /** `GET /decks/{id}/export` returns the canonical decklist text. */
   "export_text",
 ] as const;

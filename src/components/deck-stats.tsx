@@ -1,12 +1,6 @@
+import type { StatPanel } from "@/lib/deck-stats";
+import { colorSwatch } from "@/lib/games";
 import { getMessages } from "@/lib/i18n/server";
-
-type StatBar = {
-  label: string;
-  value: number;
-  /** The fill of the bar and of the dot beside its label; see colorSwatch. */
-  swatch?: { background: string; boxShadow?: string };
-};
-export type StatPanel = { title: string; bars: StatBar[] };
 
 /**
  * Deck composition, sized for the deck page's narrow right column.
@@ -45,10 +39,10 @@ function Panel({ panel }: { panel: StatPanel }) {
             title={`${b.label}: ${b.value}`}
           >
             <span className="text-[11px] text-[var(--color-muted-fg)] w-16 shrink-0 truncate flex items-center gap-1">
-              {b.swatch ? (
+              {b.color ? (
                 <span
                   className="inline-block w-2 h-2 rounded-full shrink-0"
-                  style={b.swatch}
+                  style={colorSwatch(b.color)}
                 />
               ) : null}
               <span className="truncate">{b.label}</span>
@@ -64,7 +58,7 @@ function Panel({ panel }: { panel: StatPanel }) {
                   // has to draw nothing, or an empty rung looks occupied.
                   minWidth: b.value > 0 ? 3 : 0,
                   background: "var(--color-accent)",
-                  ...b.swatch,
+                  ...(b.color ? colorSwatch(b.color) : null),
                 }}
               />
             </span>
