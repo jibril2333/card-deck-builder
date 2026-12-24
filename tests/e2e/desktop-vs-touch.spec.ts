@@ -165,7 +165,7 @@ test.describe("the menu on a phone on its side", () => {
         await page.getByRole("button", { name: "打开菜单" }).click();
         const links = page.getByRole("navigation").getByRole("link");
         await expect(links.filter({ hasText: "设置" })).toBeVisible();
-        expect(await links.count()).toBe(7);
+        expect(await links.count()).toBe(8);
         for (const link of await links.all()) {
           await expect(link).toBeInViewport({ ratio: 1 });
         }

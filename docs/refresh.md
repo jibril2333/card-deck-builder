@@ -106,7 +106,8 @@ cards have text), not a flow (how many changed). A run narrowed by `--only`,
 
 - **The data changed.** A ban list change raises the priority and leads the
   title, because it can make an existing deck illegal. A run that changed
-  nothing sends nothing.
+  nothing sends nothing. With new cards in it, a tap opens `/digimon/new`,
+  which lists cards by the day they were added; otherwise the settings page.
 - **The run failed.** Highest priority. It names the stage and says the later
   ones did not run; what earlier stages wrote stays.
 - **A source changed level**, including its recovery.

@@ -496,6 +496,13 @@ export function seedDigimonDb(dbPath: string): void {
       }
     });
     insertMany(SEED_CARDS);
+    // The library as first filled, and the two days cards were added since.
+    db.exec(`
+      UPDATE cards SET imported_at = '2026-01-01 03:00:00';
+      UPDATE cards SET imported_at = '2026-03-02 03:00:00' WHERE code = 'ZZ3-003';
+      UPDATE cards SET imported_at = '2026-03-05 03:00:00' WHERE code = 'ZZ3-001';
+      UPDATE cards SET imported_at = '2026-03-05 03:20:00' WHERE code = 'ZZ3-002';
+    `);
 
     // card_sets arrives with migration 34; the fixture stamps user_version at 6
     // and lets the app migrate, but the rows have to exist before the first

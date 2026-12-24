@@ -13,8 +13,9 @@ import {
 } from "@/lib/refresh-notify";
 import { seedDigimonDb, seedUserDb } from "./e2e/fixtures/seed";
 
-const ADMIN = "https://example.test/digimon/admin";
-const opts = { adminUrl: ADMIN };
+const SITE = "https://example.test";
+const ADMIN = `${SITE}/digimon/admin`;
+const opts = { siteUrl: SITE };
 
 describe("buildRefreshNotification", () => {
   it("says nothing when nothing changed", () => {
@@ -33,7 +34,19 @@ describe("buildRefreshNotification", () => {
     expect(note.body).toContain("新译文 40");
     expect(note.body).toContain("卡片总数 4370 → 4373");
     expect(note.priority).toBe(3);
-    expect(note.click).toBe(ADMIN);
+  });
+
+  it("opens the new cards when there are any, the settings otherwise", () => {
+    const click = (
+      summary: Parameters<typeof buildRefreshNotification>[0],
+      siteUrl = SITE,
+    ) => buildRefreshNotification(summary, { siteUrl })!.click;
+    expect(click({ cardsAdded: 3, total: 3 })).toBe(`${SITE}/digimon/new`);
+    expect(click({ cardsAdded: 3, restrictions: 1, total: 4 })).toBe(
+      `${SITE}/digimon/new`,
+    );
+    expect(click({ cardsAdded: 0, fieldsChanged: 2, total: 2 })).toBe(ADMIN);
+    expect(click({ cardsAdded: 3, total: 3 }, "")).toBe("");
   });
 
   it("leads with a banlist move and raises the priority", () => {
@@ -72,7 +85,7 @@ describe("buildRefreshNotification", () => {
   });
 
   it("reports a failure at max priority, without claiming a rollback", () => {
-    const note = buildFailureNotification("text", 1, opts);
+    const note = buildFailureNotification("text", 1, { adminUrl: ADMIN });
     expect(note.priority).toBe(5);
     expect(note.title).toBe("卡表更新失败");
     expect(note.body).toContain("text 阶段失败");

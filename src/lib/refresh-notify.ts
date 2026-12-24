@@ -51,7 +51,7 @@ const n = (v: number | undefined) => v ?? 0;
  */
 export function buildRefreshNotification(
   summary: RefreshSummary,
-  opts: { cardsBefore?: number; cardsAfter?: number; adminUrl: string },
+  opts: { cardsBefore?: number; cardsAfter?: number; siteUrl: string },
 ): Notification | null {
   const banlist = n(summary.restrictions) + n(summary.pairs);
   const total = n(summary.total);
@@ -93,7 +93,10 @@ export function buildRefreshNotification(
     body: lines.join("\n"),
     priority: banlist > 0 ? 4 : 3,
     tags: banlist > 0 ? ["rotating_light", "card_index"] : ["card_index"],
-    click: opts.adminUrl,
+    click:
+      n(summary.cardsAdded) > 0
+        ? newCardsLink(opts.siteUrl)
+        : adminLink(opts.siteUrl),
   };
 }
 
@@ -196,6 +199,11 @@ export async function sendNtfy(
     };
   }
   return { ok: true };
+}
+
+/** The page a push about new cards opens; no link without an address. */
+function newCardsLink(siteUrl: string): string {
+  return siteUrl && `${siteUrl}/digimon/new`;
 }
 
 /** The page a push about the refresh itself opens; no link without an address. */

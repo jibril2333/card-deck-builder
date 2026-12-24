@@ -12,6 +12,7 @@ test("each page is named after what is on it", async ({ page }) => {
     ["/digimon/memory", "内存条"],
     ["/digimon/about", "游戏知识"],
     ["/digimon/settings", "设置"],
+    ["/digimon/new", "新卡"],
   ]) {
     await page.goto(path);
     await expect(page).toHaveTitle(`${title} · DCG Deck Builder`);

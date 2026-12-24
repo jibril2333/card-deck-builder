@@ -46,6 +46,46 @@ export function searchCards(filters: DigimonFilters = {}): {
   return { rows, total };
 }
 
+/**
+ * "New" is added since the library was first filled. The first fill is every
+ * card there was, so whatever came within a day of the oldest row is not.
+ *
+ * From `imported_at`, not from `refresh_changes`: a run that fails writes no
+ * changelog, and the next one compares against a snapshot that already has the
+ * failed run's cards.
+ */
+const IS_NEW = `imported_at >= (SELECT datetime(MIN(imported_at), '+1 day') FROM cards)`;
+const ADDED_ON = `date(imported_at, 'localtime')`;
+
+/** How many new cards arrived on each day, latest first. */
+export function newCardDays(): { day: string; total: number }[] {
+  return db()
+    .prepare(
+      `SELECT ${ADDED_ON} AS day, COUNT(*) AS total FROM cards
+        WHERE ${IS_NEW} GROUP BY day ORDER BY day DESC`,
+    )
+    .all() as { day: string; total: number }[];
+}
+
+/** The new cards themselves, latest day first and by number within a day. */
+export function listNewCards(opts: {
+  art_lang: string;
+  limit: number;
+  offset: number;
+}): (DigimonSearchRow & { added_on: string })[] {
+  return db()
+    .prepare(
+      `SELECT *, '' AS variant, image_url AS display_image,
+              ${ADDED_ON} AS added_on,
+              (SELECT COUNT(*) FROM card_images
+                WHERE card_images.code = cards.code
+                  AND card_images.lang = @art_lang) AS variant_count
+         FROM cards WHERE ${IS_NEW}
+        ORDER BY added_on DESC, code LIMIT @limit OFFSET @offset`,
+    )
+    .all(opts) as (DigimonSearchRow & { added_on: string })[];
+}
+
 export function getCardByCode(code: string): DigimonCard | undefined {
   return db().prepare(`SELECT * FROM cards WHERE code = ?`).get(code) as
     DigimonCard | undefined;

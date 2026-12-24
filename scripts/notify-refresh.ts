@@ -173,7 +173,7 @@ async function main() {
   const note = buildRefreshNotification(summary, {
     cardsBefore: a ? Number(a) : undefined,
     cardsAfter: b ? Number(b) : undefined,
-    adminUrl,
+    siteUrl,
   });
   if (!note) {
     console.error("[ntfy] nothing changed — not sending");

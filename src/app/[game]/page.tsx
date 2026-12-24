@@ -10,12 +10,13 @@ import {
   countActiveFilters,
   type SearchParamsRecord,
 } from "@/lib/search-params";
-import { CardThumb, type CardLite } from "@/components/card-thumb";
+import { CardThumb } from "@/components/card-thumb";
 import { FilterForm, KeywordBar, type FilterField } from "@/components/filter-form";
 import { FilterPanel } from "@/components/filter-panel";
 import { ActiveFilters, type ChipSpec } from "@/components/active-filters";
 import * as digimon from "@/lib/db/digimon";
 import { getMessages } from "@/lib/i18n/server";
+import { cardTiles } from "./card-tiles";
 
 /** The keyword first: with several searches open, it is what differs. */
 export async function generateMetadata({
@@ -205,38 +206,7 @@ export default async function CardsPage({
     limit: PAGE_SIZE,
     offset,
   });
-  const encD = (s: string) => s.split("/").map(encodeURIComponent).join("/");
-  // Batch-load Cardrush prices for the entire visible page. variant ""
-  // → "base" bucket, anything else → "parallel".
-  const priceMap = digimon.getExternalPrices(r.rows.map((c) => c.id));
-  const restrictionMap = digimon.getRestrictionMap(r.rows.map((c) => c.id));
-  const tMap = digimon.getDisplayTranslations(
-    r.rows.map((c) => c.code),
-    cardLang,
-  );
-  const rows: CardLite[] = r.rows.map((c) => {
-    const baseHref = `/${game}/card/${encD(c.code)}`;
-    const href = c.variant
-      ? `${baseHref}?v=${encodeURIComponent(c.variant)}`
-      : baseHref;
-    const priceKey = `${c.id}|${c.variant === "" ? "base" : "parallel"}`;
-    const priceRow = priceMap.get(priceKey);
-    const t = tMap.get(c.code);
-    return {
-      ...c,
-      name: t?.name ?? c.name,
-      // Alt-art tiles are pinned to their specific printing's art; only the
-      // base tile swaps to the localized card image.
-      image_url: c.variant
-        ? c.display_image
-        : (t?.image_url ?? c.display_image),
-      variant_count: c.variant_count,
-      href,
-      market_price: priceRow?.price_yen ?? null,
-      market_in_stock: priceRow?.in_stock ?? false,
-      restriction: restrictionMap.get(c.id) ?? null,
-    };
-  });
+  const rows = cardTiles(game, r.rows, cardLang);
   const total: number = r.total;
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
