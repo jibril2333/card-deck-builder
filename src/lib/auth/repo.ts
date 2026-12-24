@@ -170,6 +170,18 @@ export function findSession(token: string): Session | null {
   return row;
 }
 
+/** How far behind an expiry may fall, so that not every request is a write. */
+const RENEW_AFTER_MS = 60 * 60 * 1000;
+
+/** Start the session's 30 days over. One ended in the meantime stays ended. */
+export function renewSession(session: Session): void {
+  const expires = Date.now() + SESSION_TTL_MS;
+  if (expires - new Date(session.expires_at).getTime() < RENEW_AFTER_MS) return;
+  authDb()
+    .prepare(`UPDATE user.sessions SET expires_at = ? WHERE id = ?`)
+    .run(new Date(expires).toISOString(), session.id);
+}
+
 /** Whether the account row itself carries the admin flag — see auth/admin. */
 export function isAdminAccount(userId: string): boolean {
   const row = authDb()

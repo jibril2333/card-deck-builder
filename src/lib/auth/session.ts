@@ -8,9 +8,9 @@
  *   - Stores the session token (a random base64url string). Server-side
  *     state (user_id, expiry) lives in user.sessions; cookie itself is
  *     opaque so leakage doesn't leak the user_id.
- *   - 30 days lifetime, refreshed lazily on every authenticated request
- *     (extends expires_at by half a TTL if older than half-life). For now
- *     we keep the cookie fixed — refresh logic can come later.
+ *   - Ends after 30 days without a visit. The expiry is kept twice, and both
+ *     move: `getCurrentUser()` renews the row, `src/proxy.ts` the cookie,
+ *     which a Server Component is not able to set.
  */
 
 import { cookies } from "next/headers";
@@ -20,23 +20,18 @@ import {
   deleteSession as repoDeleteSession,
   findSession,
   findUserById,
+  renewSession,
 } from "./repo";
-import {
-  SESSION_COOKIE,
-  sessionCookieSecure,
-  type User,
-} from "./types";
+import { SESSION_COOKIE, sessionCookieOptions, type User } from "./types";
 
 export async function setSessionCookie(userId: string): Promise<void> {
   const session = repoCreateSession(userId);
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, session.id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: sessionCookieSecure(),
-    path: "/",
-    expires: new Date(session.expires_at),
-  });
+  jar.set(
+    SESSION_COOKIE,
+    session.id,
+    sessionCookieOptions(new Date(session.expires_at)),
+  );
 }
 
 export async function clearSessionCookie(): Promise<void> {
@@ -48,7 +43,7 @@ export async function clearSessionCookie(): Promise<void> {
 
 /**
  * Reads the session cookie and resolves the current user, or null if not
- * authenticated / session expired.
+ * authenticated / session expired. Counts as a visit, so it renews the session.
  *
  * Safe to call from any Server Component or Server Action. Result is NOT
  * cached across calls — every invocation hits the user.db. That's fine for
@@ -60,6 +55,13 @@ export async function getCurrentUser(): Promise<User | null> {
   if (!token) return null;
   const session = findSession(token);
   if (!session) return null;
+  try {
+    renewSession(session);
+  } catch (e) {
+    // The session is good either way; a busy database is no reason to fail
+    // the page. The next request tries again.
+    console.error("[auth] could not renew the session:", e);
+  }
   return findUserById(session.user_id);
 }
 

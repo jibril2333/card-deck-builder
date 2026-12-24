@@ -18,7 +18,7 @@ export type Session = {
 };
 
 export const SESSION_COOKIE = "cdb_session";
-/** Sessions live for 30 days from creation. */
+/** A session ends after 30 days without a visit; every visit starts them over. */
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
@@ -41,6 +41,17 @@ export function sessionCookieSecure(
 ): boolean {
   if (env.CDB_INSECURE_COOKIES === "1") return false;
   return env.NODE_ENV === "production";
+}
+
+/** The session cookie's attributes: the same at login and at every renewal. */
+export function sessionCookieOptions(expires: Date) {
+  return {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: sessionCookieSecure(),
+    path: "/",
+    expires,
+  } as const;
 }
 
 /** The same rule wherever a password is chosen. */

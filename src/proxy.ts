@@ -1,11 +1,8 @@
 /**
- * Next 16 edge proxy (formerly `middleware.ts`, renamed in Next 16) — gates
- * all routes behind a session cookie except a small allowlist (/login,
- * /register, static assets). We can't verify the session against SQLite from
- * here (proxy runs on the edge runtime, better-sqlite3 isn't available), so
- * we only check the cookie's presence. The actual session validity is
- * re-checked on every Server Component via `getCurrentUser()`, which lives
- * in the Node.js runtime.
+ * Next 16 proxy (formerly `middleware.ts`) — sends anonymous visitors of the
+ * pages in PROTECTED_RE to /login, and renews the session cookie. It looks at
+ * the cookie only, never at the database: whether the session is valid is
+ * checked by every Server Component through `getCurrentUser()`.
  *
  * This is fine: a stolen / forged cookie still gets through here but fails
  * at the data layer. The proxy's job is just to send anonymous users to
@@ -14,7 +11,11 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE } from "@/lib/auth/types";
+import {
+  SESSION_COOKIE,
+  SESSION_TTL_MS,
+  sessionCookieOptions,
+} from "@/lib/auth/types";
 
 /**
  * Routes that REQUIRE a logged-in session at the edge. Everything else is
@@ -38,12 +39,35 @@ import { SESSION_COOKIE } from "@/lib/auth/types";
 const PROTECTED_RE =
   /^\/(?:account(?:\/|$)|digimon\/(?:collection|groups)(?:\/|$))/;
 
+/**
+ * Opening a page, as opposed to what a page fetches by itself. Only that renews
+ * the cookie: an image or a prefetch that was asked for before a login and
+ * answered after it would put the old cookie back over the new one, and
+ * /api/card-image is cacheable, where a session cookie must never end up.
+ *
+ * Told by `Accept`, because Next removes its own prefetch headers before the
+ * proxy sees them and browsers send `Sec-Fetch-*` over https only.
+ */
+function opensPage(req: NextRequest): boolean {
+  return (
+    req.method === "GET" &&
+    !req.nextUrl.pathname.startsWith("/api/") &&
+    !!req.headers.get("accept")?.includes("text/html")
+  );
+}
+
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (!PROTECTED_RE.test(pathname)) return NextResponse.next();
+  const session = req.cookies.get(SESSION_COOKIE)?.value;
 
-  const hasSession = req.cookies.get(SESSION_COOKIE)?.value;
-  if (hasSession) return NextResponse.next();
+  if (session || !PROTECTED_RE.test(pathname)) {
+    const res = NextResponse.next();
+    if (session && opensPage(req)) {
+      const expires = new Date(Date.now() + SESSION_TTL_MS);
+      res.cookies.set(SESSION_COOKIE, session, sessionCookieOptions(expires));
+    }
+    return res;
+  }
 
   // Bounce to /login, preserving the originally requested path so we can
   // return there after login.
