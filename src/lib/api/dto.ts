@@ -30,8 +30,10 @@ import {
 } from "@/lib/cards/digimon-fields";
 import type { DigimonCard } from "@/lib/db/digimon";
 import { deckRevision } from "@/lib/deck-revision";
+import { buildSetOrder, deckVersionOf } from "@/lib/deck-version";
 import * as digimon from "@/lib/db/digimon";
 import { MESSAGES } from "@/lib/i18n/messages";
+import { parseImportReport } from "@/lib/import-report";
 
 export type CardSummary = {
   id: string;
@@ -70,6 +72,10 @@ export type DeckSummary = {
   locked: boolean;
   pinned: boolean;
   cover_image_url: string | null;
+  /** One or two, as `#rrggbb`. */
+  accent_colors: string[];
+  /** The pack this list is built for, e.g. `BT-26`. */
+  version: string | null;
   main_count: number;
   egg_count: number;
   missing_count: number;
@@ -101,6 +107,15 @@ export type DeckDetail = {
   notes: string;
   revision: string;
   can_edit: boolean;
+  cover: {
+    card_id: string;
+    /** Which printing: "" for the base art, or a variant from `images`. */
+    variant: string;
+  } | null;
+  /** What `version` would be if it followed the cards. */
+  auto_version: string | null;
+  /** What the import that made this deck left out, until dismissed. */
+  import_issues: Issue[];
   cards: DeckCard[];
   totals: {
     main_count: number;
@@ -228,10 +243,19 @@ type DeckRow = {
   user_id: string | null;
   owner_id: string | null;
   owner_name: string | null;
+  accent_color: string;
+  accent_color2: string | null;
+  version?: string | null;
   cover_image_url?: string | null;
 };
 
-function owner(deck: DeckRow, meId: string): Owner {
+const accents = (first: string, second: string | null | undefined) =>
+  second ? [first, second] : [first];
+
+function owner(
+  deck: Pick<DeckRow, "owner_id" | "owner_name" | "user_id">,
+  meId: string,
+): Owner {
   return {
     id: deck.owner_id ?? deck.user_id ?? "",
     // A deck whose owner row is gone still lists; it just has no name to
@@ -266,6 +290,44 @@ function issuesFrom(
   );
 }
 
+/** One line per kind of leftover, worded as the website's info bar is. */
+function importIssues(raw: string | null, lang: CardLang): Issue[] {
+  const report = parseImportReport(raw);
+  if (!report) return [];
+  const m = MESSAGES[lang].deck;
+  const line = (code: string, tag: string, parts: string[] = []) =>
+    parts.length === 0
+      ? []
+      : [{ code, message: `${tag} ${parts.join("  ")}`, card_ids: [] }];
+  return [
+    ...line(
+      "NOT_FOUND",
+      m.tagMissing,
+      report.missing?.map((x) => `${x.code} ×${x.qty}`),
+    ),
+    ...line(
+      "BANNED",
+      m.tagBannedSkipped,
+      report.banned?.map((x) => `${x.code} ×${x.qty}`),
+    ),
+    ...line(
+      "OVER_LIMIT",
+      m.tagCapped,
+      report.capped?.map((x) => `${x.code} ${x.from}→${x.to}`),
+    ),
+    ...line(
+      "BANNED_PAIR",
+      m.tagPairSkipped,
+      report.pairs?.map((x) => `${x.code}${m.withWhom(x.with)}`),
+    ),
+    ...line(
+      "UNPARSED",
+      m.unparsed(report.unparsed?.length ?? 0),
+      report.unparsed?.slice(0, 1),
+    ),
+  ];
+}
+
 /** Deck-list rows. One pass over every deck the caller may read. */
 export function deckSummaries(meId: string): DeckSummary[] {
   const decks = digimon.listDecksWithCover(meId) as unknown as DeckRow[];
@@ -282,6 +344,8 @@ export function deckSummaries(meId: string): DeckSummary[] {
       locked: !!d.locked,
       pinned: !!d.pinned,
       cover_image_url: d.cover_image_url ?? null,
+      accent_colors: accents(d.accent_color, d.accent_color2),
+      version: d.version ?? null,
       main_count: c.main,
       egg_count: c.egg,
       missing_count: missing.get(d.id) ?? 0,
@@ -368,11 +432,6 @@ export function deckDetail(
     name: deck.name,
     owner: owner(
       {
-        id: deck.id,
-        name: deck.name,
-        notes: deck.notes,
-        locked: deck.locked,
-        pinned: deck.pinned,
         user_id: deck.user_id,
         owner_id: ownerRow?.owner_id ?? deck.user_id ?? null,
         owner_name: ownerRow?.owner_name ?? null,
@@ -382,6 +441,8 @@ export function deckDetail(
     locked: !!deck.locked,
     pinned: !!deck.pinned,
     cover_image_url: ownerRow?.cover_image_url ?? null,
+    accent_colors: accents(deck.accent_color, deck.accent_color2),
+    version: deck.version ?? null,
     main_count: mainCount,
     egg_count: eggCount,
     missing_count: missingTotal,
@@ -395,6 +456,11 @@ export function deckDetail(
     // A friend may read this deck; only its owner may write it, and a locked
     // deck is closed even to its owner until they unlock it.
     can_edit: deck.user_id === meId && !deck.locked,
+    cover: deck.cover_card_id
+      ? { card_id: deck.cover_card_id, variant: deck.cover_variant ?? "" }
+      : null,
+    auto_version: deckVersionOf(rows, buildSetOrder(digimon.listCardSets())),
+    import_issues: importIssues(deck.import_report, langs.lang),
     cards,
     totals: {
       main_count: mainCount,

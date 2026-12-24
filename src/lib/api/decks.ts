@@ -71,7 +71,8 @@ export type WriteCtx = {
 export function writeDeck(opts: {
   deckId: string;
   meId: string;
-  expectedRevision: string;
+  /** Null for a change no other write depends on — see PATCH /decks/{id}. */
+  expectedRevision: string | null;
   langs: LangPair;
   apply: (ctx: WriteCtx) => Adjustment[];
 }): DeckDetail {
@@ -87,13 +88,15 @@ export function writeDeck(opts: {
     // same 403 covers "no such deck of yours" — see handler.ts.
     if (deck.user_id !== meId) throw forbidden();
 
-    const state = digimon.deckRevisionState(deckId);
-    if (!state) throw notFound("卡组不存在。");
-    if (deckRevision(state) !== expectedRevision) {
-      throw new ApiError(
-        "REVISION_CONFLICT",
-        "卡组已在其他设备上改动,请刷新后重试。",
-      );
+    if (expectedRevision !== null) {
+      const state = digimon.deckRevisionState(deckId);
+      if (!state) throw notFound("卡组不存在。");
+      if (deckRevision(state) !== expectedRevision) {
+        throw new ApiError(
+          "REVISION_CONFLICT",
+          "卡组已在其他设备上改动,请刷新后重试。",
+        );
+      }
     }
 
     return opts.apply({ deckId, meId, deck });
@@ -102,6 +105,44 @@ export function writeDeck(opts: {
   const after = deckDetail(deckId, meId, langs, adjustments);
   if (!after) throw notFound("卡组不存在。");
   return after;
+}
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The id a create is retried under, which becomes the deck's. */
+export function clientRequestId(body: Record<string, unknown>): string {
+  const id = body.client_request_id;
+  if (typeof id !== "string" || !UUID_RE.test(id)) {
+    throw new ApiError("INVALID_INPUT", "client_request_id 必须是 UUID。");
+  }
+  return id;
+}
+
+/**
+ * Run `create` unless this id already made a deck; answers whether it ran.
+ *
+ * A retry leaves the deck as it stands — a create must not undo edits made
+ * between the lost response and this request.
+ */
+export function createOnce(
+  id: string,
+  meId: string,
+  create: () => void,
+): boolean {
+  return getDB("digimon")
+    .transaction((): boolean => {
+      const existing = digimon.getDeck(id);
+      if (!existing) {
+        create();
+        return true;
+      }
+      if (existing.user_id !== meId) {
+        throw new ApiError("ID_CONFLICT", "这个 id 已被占用,请换一个重试。");
+      }
+      return false;
+    })
+    .immediate();
 }
 
 /** Pull `expected_revision` out of a body, or say which rule it broke. */

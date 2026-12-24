@@ -873,6 +873,139 @@
         }
       }
     },
+    "/sets": {
+      "parameters": [
+        {
+          "name": "lang",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "ja",
+              "en"
+            ],
+            "default": "zh"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listSets",
+        "summary": "全部卡包,新的在前",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardSetList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "REVISION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/decks": {
       "get": {
         "operationId": "listDecks",
@@ -1119,6 +1252,143 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateDeck"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/decks/import": {
+      "post": {
+        "operationId": "importDeck",
+        "summary": "从文本导入新卡组",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "REVISION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportDeck"
               }
             }
           }
@@ -1399,6 +1669,84 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PatchDeck"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDeck",
+        "summary": "删除卡组",
+        "responses": {
+          "204": {
+            "description": "已删除"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -2148,6 +2496,22 @@
               "null"
             ]
           },
+          "accent_colors": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "卡组所按的卡包环境,如 BT-26。"
+          },
           "main_count": {
             "type": "integer",
             "minimum": 0
@@ -2174,6 +2538,8 @@
           "locked",
           "pinned",
           "cover_image_url",
+          "accent_colors",
+          "version",
           "main_count",
           "egg_count",
           "missing_count",
@@ -2292,6 +2658,40 @@
           "can_edit": {
             "type": "boolean"
           },
+          "cover": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "card_id": {
+                "type": "string"
+              },
+              "variant": {
+                "type": "string",
+                "description": "卡图版本,原版为空字符串。取值见 GET /cards/{card_id} 的 images。"
+              }
+            },
+            "required": [
+              "card_id",
+              "variant"
+            ],
+            "additionalProperties": false
+          },
+          "auto_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "按卡组内的卡推算的版本。"
+          },
+          "import_issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "description": "导入时未能放入的内容,以 dismiss_import_issues 清除。"
+          },
           "cards": {
             "type": "array",
             "items": {
@@ -2353,6 +2753,9 @@
           "notes",
           "revision",
           "can_edit",
+          "cover",
+          "auto_version",
+          "import_issues",
           "cards",
           "totals",
           "adjustments"
@@ -2402,11 +2805,53 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "是否列入主力卡组。"
+          },
+          "cover": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "card_id": {
+                "type": "string",
+                "description": "必须是卡组中的卡。"
+              },
+              "variant": {
+                "type": "string",
+                "maxLength": 40,
+                "default": ""
+              }
+            },
+            "required": [
+              "card_id"
+            ],
+            "additionalProperties": false
+          },
+          "accent_colors": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GET /sets 中的 code,null 为清除。"
+          },
+          "dismiss_import_issues": {
+            "type": "boolean",
+            "const": true
           }
         },
-        "required": [
-          "expected_revision"
-        ],
         "additionalProperties": false,
         "anyOf": [
           {
@@ -2423,9 +2868,34 @@
             "required": [
               "locked"
             ]
+          },
+          {
+            "required": [
+              "pinned"
+            ]
+          },
+          {
+            "required": [
+              "cover"
+            ]
+          },
+          {
+            "required": [
+              "accent_colors"
+            ]
+          },
+          {
+            "required": [
+              "version"
+            ]
+          },
+          {
+            "required": [
+              "dismiss_import_issues"
+            ]
           }
         ],
-        "description": "锁定时仅允许单独发送 locked:false 解锁；其他字段修改返回 423。"
+        "description": "修改 name、notes 或 locked 时必须带 expected_revision,否则返回 428;其余字段只影响展示,不需要。锁定时仅允许 locked:false 与 pinned;其他字段修改返回 423。"
       },
       "PutCard": {
         "oneOf": [
@@ -2530,6 +3000,62 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeckSummary"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ImportDeck": {
+        "type": "object",
+        "properties": {
+          "client_request_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "客户端生成的 UUID,同时作为新卡组的 id。重试同一个 id 返回已有卡组(200),不重复创建。"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "留空时以张数最多的 Lv.6 卡命名。"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 50000,
+            "description": "卡组文本,支持 digimoncard.io、DCGO 与社区格式。"
+          }
+        },
+        "required": [
+          "client_request_id",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "CardSet": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "CardSetList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardSet"
             }
           }
         },

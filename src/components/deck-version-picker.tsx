@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setDeckVersionAction } from "@/app/[game]/actions";
+import { packName } from "@/lib/deck-version";
 import { useI18n } from "@/lib/i18n/client";
 
 export type VersionOption = {
@@ -59,15 +60,8 @@ export function DeckVersionPicker({
     });
   }
 
-  // A <select> is as wide as its widest option, so the closed control was
-  // paying for "Extra Booster DIGITAL WORLD SHAMBALA" while displaying
-  // "EX-12". The product-type prefix is the same handful of words on every
-  // pack and identifies nothing.
   const label = (o: VersionOption) => {
-    const name = (o.name_en ?? "").replace(
-      /^(Advanced |Extra |Theme )?(Booster|Starter Deck|Limited Card Pack|Limited Pack|Card Set)\s*/i,
-      "",
-    );
+    const name = packName(o);
     return `${o.code}${name ? ` · ${name}` : ""}`;
   };
   const newest = options[0]?.code;

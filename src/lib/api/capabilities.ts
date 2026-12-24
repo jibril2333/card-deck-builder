@@ -23,6 +23,10 @@ export const CAPABILITIES = [
   "deck_write",
   /** Held counts are shared across a deck's 共享卡池 — `owned_control_value`. */
   "pool_shared_held",
+  /** Pin, cover, colours and pack version on PATCH; DELETE a deck. */
+  "deck_manage",
+  /** `POST /decks/import` makes a deck out of pasted text. */
+  "deck_import",
   /** `GET /decks/{id}/export` returns the canonical decklist text. */
   "export_text",
 ] as const;

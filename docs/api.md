@@ -5,10 +5,14 @@ same decks as the website. The contract lives HERE, as
 `docs/api-v1.openapi.json`, and the client builds against a copy of it; two
 repositories editing one contract is how the two halves stop agreeing.
 
-Eight endpoints: `/meta`, `/session` (POST/GET/DELETE), `/cards`,
-`/cards/{id}`, `/decks` (GET/POST), `/decks/{id}` (GET/PATCH),
-`/decks/{id}/cards/{card_id}` (PUT), `/decks/{id}/export`. Everything except
-`/meta` and the login needs `Authorization: Bearer <token>`.
+The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/cards`,
+`/cards/{id}`, `/sets`, `/decks` (GET/POST), `/decks/import` (POST),
+`/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
+`/decks/{id}/export`. Everything except `/meta` and the login needs
+`Authorization: Bearer <token>`.
+
+A phone keeps the version of the app it was given. Add fields and endpoints
+freely; do not rename, remove or change the meaning of one that is out.
 
 Four decisions carry the rest of it:
 
@@ -36,6 +40,9 @@ Four decisions carry the rest of it:
   state away and re-reading. Prices and translations are out for the loud
   version of the same argument: the nightly scrape touches thousands of rows.
 
+  For the same reason a PATCH of only those fields (`pinned`, `cover`,
+  `accent_colors`, `version`) needs no `expected_revision`.
+
 - **One write path, shared with the website.** `lib/deck-write.ts` holds the
   four deck-card operations and their 共享卡池 consequences; `actions.ts`
   and the routes both call it. A second copy of "a ± moves the POOL's held
@@ -62,6 +69,7 @@ and both blind recoveries are wrong.
 `tests/e2e/api-v1.spec.ts` drives all of this over HTTP, including a test
 that every response's keys match the published schema exactly — a contract
 document that drifts from the server is worse than none.
+`tests/e2e/api-v1-manage.spec.ts` covers appearance, import and deletion.
 `tests/e2e/api-v1-pool.spec.ts` makes a pool in the browser and edits it over
 HTTP, which is the actual arrangement and also proves the two surfaces share
 one implementation.

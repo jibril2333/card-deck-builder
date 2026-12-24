@@ -124,3 +124,17 @@ export function cardsNewerThan(
   }
   return out;
 }
+
+/**
+ * A pack's title without its product type, for a list of packs.
+ *
+ * "Extra Booster", "Starter Deck" and the like are the same handful of words
+ * on every pack and identify nothing, while making a <select> as wide as its
+ * longest option. Empty when there is no English title.
+ */
+export function packName(pack: { name_en: string | null }): string {
+  return (pack.name_en ?? "").replace(
+    /^(Advanced |Extra |Theme )?(Booster|Starter Deck|Limited Card Pack|Limited Pack|Card Set)\s*/i,
+    "",
+  );
+}

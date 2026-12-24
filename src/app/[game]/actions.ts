@@ -5,15 +5,12 @@ import { fetchPaoQuote } from "@/lib/scraper/pao";
 import { shopSearchUrl } from "@/lib/shops";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isGameId, type GameId, GAMES } from "@/lib/games";
+import { isGameId, type GameId } from "@/lib/games";
 import * as digimon from "@/lib/db/digimon";
 import * as deckWrite from "@/lib/deck-write";
-import { buildSetOrder, deckVersionOf } from "@/lib/deck-version";
 import { backupBeforeWrite } from "@/lib/db/connection";
-import { parseDeckText } from "@/lib/deck-formats";
-import { stripAltArt } from "@/lib/alt-art";
+import { importDeck } from "@/lib/deck-import";
 import { isSearchableQuery } from "@/lib/search-terms";
-import { isEmptyReport, type ImportReport } from "@/lib/import-report";
 import { requireUser } from "@/lib/auth/session";
 import { field, formAction, z } from "./action-kit";
 import { getMessages } from "@/lib/i18n/server";
@@ -562,9 +559,8 @@ export const setPoolCardOwnedAction = formAction(
 );
 
 /**
- * Import a deck from pasted text (digimoncard.io / DCGO / community format).
- * Creates a new deck. Returns { deckId, imported, missing } on success,
- * or { error } on parse failure.
+ * Import a deck from pasted text. The work is lib/deck-import, which the
+ * native API uses too.
  */
 export async function importDeckAction(formData: FormData): Promise<{
   ok: boolean;
@@ -579,242 +575,11 @@ export async function importDeckAction(formData: FormData): Promise<{
   const rawName = String(formData.get("name") ?? "").trim();
   const text = String(formData.get("text") ?? "");
   if (!isGameId(game)) return { ok: false, error: "invalid game" };
-  if (!text.trim()) return { ok: false, error: m.deck.pasteDeckText };
   backupBeforeWrite(game);
 
-  const { lines, errors } = parseDeckText(text, m.deck.unparsedLine);
-  if (lines.length === 0) {
-    return {
-      ok: false,
-      error: m.deck.nothingParsed(
-        errors.length ? errors.slice(0, 3).join("; ") : m.deck.formatUnknown,
-      ),
-    };
-  }
-
-  // Normalize alt-art / parallel suffixes (e.g. "EX2-060_P1" → "EX2-060") to
-  // the base printing — that's the restriction identity — and
-  // merge duplicate stacks that collapse to the same code.
-  const merged = new Map<string, number>();
-  for (const ln of lines) {
-    const base = stripAltArt(ln.code);
-    merged.set(base, (merged.get(base) ?? 0) + ln.qty);
-  }
-
-  // Pre-fetch the banlist data so we can predict every clamp BEFORE we
-  // touch user.deck_cards. This lets us:
-  //   (a) build a complete "what was dropped and why" report
-  //   (b) avoid the order-sensitive split-personality where pair detection
-  //       happens *inside* clampQuantityToRestriction (still safe — we'll
-  //       re-clamp on write — just rebuilt here for reporting).
-  const restrictionByIdentity = new Map<
-    string,
-    { max_count: number; status: string }
-  >();
-  for (const r of digimon.listRestrictions()) {
-    restrictionByIdentity.set(r.identity, {
-      max_count: r.max_count,
-      status: r.status,
-    });
-  }
-  // Symmetric pair-opposite map: identity → set of identities that can't
-  // coexist with it (whether this identity is the trigger or the banned
-  // side, both directions land in the same map).
-  const pairOpposites = new Map<string, Set<string>>();
-  for (const p of digimon.listBannedPairs()) {
-    const a = p.trigger_identity;
-    const b = p.banned_identity;
-    if (!pairOpposites.has(a)) pairOpposites.set(a, new Set());
-    pairOpposites.get(a)!.add(b);
-    if (!pairOpposites.has(b)) pairOpposites.set(b, new Set());
-    pairOpposites.get(b)!.add(a);
-  }
-  const STANDARD_MAX = 4;
-
-  type Drop =
-    | { type: "banned"; code: string; requested: number }
-    | { type: "limited"; code: string; requested: number; cap: number }
-    | { type: "overlimit"; code: string; requested: number; cap: number }
-    | { type: "pair"; code: string; conflictWith: string };
-
-  const drops: Drop[] = [];
-  /** Codes the parser read but the card DB doesn't have, with the requested
-   *  count — recorded in the import report so they aren't silently lost. */
-  const missing: { code: string; qty: number }[] = [];
-  const plan: { cardId: string; qty: number }[] = [];
-  const seenIdentities = new Set<string>();
-  // Hero candidates for auto-naming / auto-cover when the user didn't
-  // supply a deck title: Lv 6 (= Mega stage) is the conventional "headliner"
-  // of a Digimon deck.
-  const heroCandidates: { id: string; name: string; qty: number }[] = [];
-
-  for (const [code, qty] of merged) {
-    const card = digimon.getCardByCode(code);
-    if (!card) {
-      missing.push({ code, qty });
-      continue;
-    }
-    // `code` is the base identity: we already stripAltArt'd above, and the
-    // restriction identity IS the code.
-    const identity = code;
-
-    // Pair conflict: anything earlier in the import that pairs with me?
-    // Whichever card appeared FIRST in the text wins; the later one is
-    // dropped. Reported, so the user can re-order intent.
-    const opp = pairOpposites.get(identity);
-    if (opp) {
-      let blockedBy: string | null = null;
-      for (const o of opp) {
-        if (seenIdentities.has(o)) {
-          blockedBy = o;
-          break;
-        }
-      }
-      if (blockedBy) {
-        drops.push({ type: "pair", code, conflictWith: blockedBy });
-        continue;
-      }
-    }
-
-    // Per-card restriction (banned / limited).
-    const r = restrictionByIdentity.get(identity);
-    let finalQty = qty;
-    if (r) {
-      if (r.max_count === 0) {
-        drops.push({ type: "banned", code, requested: qty });
-        continue;
-      }
-      if (qty > r.max_count) {
-        drops.push({ type: "limited", code, requested: qty, cap: r.max_count });
-        finalQty = r.max_count;
-      }
-    } else {
-      // A few cards license their own higher limit in rules text ("(Rule) You
-      // can include up to 50 copies…" — Vemmon, Eosmon, …). Ask the repo so
-      // this matches what the deck editor would actually allow, instead of
-      // reporting a legal 8-of as over the limit.
-      const cap = digimon.selfDeclaredCopyLimit(card.id) ?? STANDARD_MAX;
-      if (qty > cap) {
-        // Some sloppy import sources (text dumps) request higher numbers —
-        // clamp and note rather than silently truncate.
-        drops.push({ type: "overlimit", code, requested: qty, cap });
-        finalQty = cap;
-      }
-    }
-
-    plan.push({ cardId: card.id, qty: finalQty });
-    seenIdentities.add(identity);
-
-    // Track potential heroes. The cast is safe under the game branch
-    // since we just fetched via digimon.getCardByCode in that arm.
-    if (game === "digimon" && (card as digimon.DigimonCard).level === 6) {
-      heroCandidates.push({
-        id: card.id,
-        name: (card as digimon.DigimonCard).name,
-        qty: finalQty,
-      });
-    }
-  }
-
-  // What we couldn't place, as data rather than prose. It used to be written
-  // into the deck's NOTES — the owner's own field — where it sat until they
-  // deleted it by hand. It now rides along in `decks.import_report` and shows
-  // up in the deck's info bar, which has a dismiss button. See
-  // lib/import-report.
-  const bannedDrops = drops.filter((d) => d.type === "banned") as Extract<
-    Drop,
-    { type: "banned" }
-  >[];
-  const limitedDrops = drops.filter(
-    (d) => d.type === "limited" || d.type === "overlimit",
-  ) as Array<
-    Extract<Drop, { type: "limited" }> | Extract<Drop, { type: "overlimit" }>
-  >;
-  const pairDrops = drops.filter((d) => d.type === "pair") as Extract<
-    Drop,
-    { type: "pair" }
-  >[];
-  const report: ImportReport = {};
-  if (missing.length) report.missing = missing;
-  if (bannedDrops.length)
-    report.banned = bannedDrops.map((d) => ({
-      code: d.code,
-      qty: d.requested,
-    }));
-  if (limitedDrops.length)
-    report.capped = limitedDrops.map((d) => ({
-      code: d.code,
-      from: d.requested,
-      to: d.cap,
-    }));
-  if (pairDrops.length)
-    report.pairs = pairDrops.map((d) => ({
-      code: d.code,
-      with: d.conflictWith,
-    }));
-  if (errors.length) report.unparsed = errors.slice(0, 10);
-  const importReport = isEmptyReport(report) ? null : JSON.stringify(report);
-
-  // Pick a "hero" card when the user didn't name the deck: whichever Lv 6
-  // card has the most copies, ties broken alphabetically by name. We don't
-  // override a user-supplied title — that's their intent.
-  let hero: { id: string; name: string } | null = null;
-  if (!rawName && heroCandidates.length > 0) {
-    heroCandidates.sort((a, b) => {
-      if (b.qty !== a.qty) return b.qty - a.qty;
-      return a.name.localeCompare(b.name);
-    });
-    hero = { id: heroCandidates[0].id, name: heroCandidates[0].name };
-  }
-  const name = rawName || hero?.name || "Imported Deck";
-
-  // Now that we know exactly what we're writing, create the deck and run
-  // the writes. setDeckCardQuantity will re-clamp internally — that's fine,
-  // the re-clamp will be a no-op since we already pre-clamped here.
-  const deckId = digimon.createDeck({
-    user_id: me.id,
-    name,
-    import_report: importReport,
-    accent_color: GAMES[game].accent,
-  });
-  for (const w of plan) {
-    digimon.setDeckCardQuantity(me.id, deckId, w.cardId, w.qty);
-  }
-  // Cover follows the hero when we picked one. Done after the deck cards
-  // are written so the cover-card actually exists in deck_cards (the
-  // listDecksWithCover join expects this — a cover that isn't in the deck
-  // would render blank).
-  if (hero) {
-    digimon.setDeckCover(me.id, deckId, hero.id);
-  }
-
-  // Date the list by its own contents: the newest pack any card in it needs.
-  // An imported list is a snapshot of somebody's deck at a moment in the
-  // format, and that moment is recoverable from the cards themselves — asking
-  // the importer to pick it from a dropdown would be asking them to restate
-  // what they just pasted. Best-effort: a card pool with no `card_sets` rows
-  // yet (the `sets` refresh stage never run) leaves it unset.
-  try {
-    const order = buildSetOrder(digimon.listCardSets());
-    const version = deckVersionOf(
-      plan
-        .map((w) => digimon.getCardById(w.cardId))
-        .filter((c): c is NonNullable<typeof c> => !!c),
-      order,
-    );
-    if (version) digimon.updateDeckMeta(me.id, deckId, { version });
-  } catch (err) {
-    // Never lose an import over the label.
-    console.error("[import] version detection failed:", err);
-  }
-
-  bumpDeckList(game);
-  return {
-    ok: true,
-    deckId,
-    imported: plan.length,
-    missing: missing.map((m) => m.code),
-  };
+  const done = importDeck({ userId: me.id, name: rawName, text, m });
+  if (done.ok) bumpDeckList(game);
+  return done;
 }
 
 export const setDeckCardPurchasedAction = formAction(

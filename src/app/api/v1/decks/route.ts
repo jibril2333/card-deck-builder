@@ -24,17 +24,15 @@
  */
 
 import { requireCaller } from "@/lib/api/auth";
+import { clientRequestId, createOnce } from "@/lib/api/decks";
 import { deckDetail, deckSummaries } from "@/lib/api/dto";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { api, json, readJson } from "@/lib/api/handler";
 import { langPair } from "@/lib/api/params";
-import { backupBeforeWrite, getDB } from "@/lib/db/connection";
+import { backupBeforeWrite } from "@/lib/db/connection";
 import * as digimon from "@/lib/db/digimon";
 
 export const dynamic = "force-dynamic";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const GET = api(async (req) => {
   const { user } = await requireCaller(req);
@@ -46,11 +44,7 @@ export const POST = api(async (req) => {
   const langs = langPair(new URL(req.url));
   const body = await readJson(req);
 
-  const id =
-    typeof body.client_request_id === "string" ? body.client_request_id : "";
-  if (!UUID_RE.test(id)) {
-    throw new ApiError("INVALID_INPUT", "client_request_id 必须是 UUID。");
-  }
+  const id = clientRequestId(body);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 100) {
     throw new ApiError("INVALID_INPUT", "卡组名为 1 到 100 个字符。");
@@ -61,19 +55,9 @@ export const POST = api(async (req) => {
   }
 
   backupBeforeWrite("digimon");
-  const created = getDB("digimon").transaction((): boolean => {
-    const existing = digimon.getDeck(id);
-    if (!existing) {
-      digimon.createDeck({ id, user_id: user.id, name, notes });
-      return true;
-    }
-    if (existing.user_id !== user.id) {
-      throw new ApiError("ID_CONFLICT", "这个 id 已被占用,请换一个重试。");
-    }
-    // The retry case. The deck is returned as it stands — a create must not
-    // undo edits made between the lost response and this request.
-    return false;
-  }).immediate();
+  const created = createOnce(id, user.id, () => {
+    digimon.createDeck({ id, user_id: user.id, name, notes });
+  });
 
   const detail = deckDetail(id, user.id, langs);
   if (!detail) throw notFound("卡组不存在。");
