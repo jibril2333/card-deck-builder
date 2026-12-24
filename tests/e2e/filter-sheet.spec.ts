@@ -83,12 +83,18 @@ test("a drag down closes it, a nudge does not", async ({ page }) => {
   await fab(page).click();
   await expect(field).toBeVisible();
 
+  // Where the sheet comes to rest: a grip read while it slides is not on it.
+  const grip = () =>
+    sheet.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+      const box = el.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + 8 };
+    });
+
   // A nudge: short, and the sheet stays. Slow, so it is not a flick either.
-  const box = (await sheet.boundingBox())!;
-  const grip = { x: box.x + box.width / 2, y: box.y + 8 };
-  await drag(page, grip, 24);
+  await drag(page, await grip(), 24);
   await expect(field).toBeVisible();
 
-  await drag(page, grip, 260);
+  await drag(page, await grip(), 260);
   await expect(field).toBeHidden();
 });
