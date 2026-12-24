@@ -8,7 +8,7 @@ repositories editing one contract is how the two halves stop agreeing.
 The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/accounts` (POST),
 `/account`, `/account/password` (PUT), `/account/passkeys/{id}` (DELETE),
 `/account/export`, `/account/import` (POST), `/cards`, `/cards/filters`,
-`/cards/new`, `/cards/{id}`, `/cards/{id}/prices` (GET/PATCH),
+`/cards/printings`, `/cards/new`, `/cards/{id}`, `/cards/{id}/prices` (GET/PATCH),
 `/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`, `/decks`
 (GET/POST), `/decks/import` (POST), `/decks/order` (PUT), `/decks/missing`,
 `/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),

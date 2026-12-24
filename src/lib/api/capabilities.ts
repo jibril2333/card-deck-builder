@@ -19,6 +19,8 @@ export const CAPABILITIES = [
   "cards",
   /** The website's card filters and sorting, and `GET /cards/filters`. */
   "card_filters",
+  /** `GET /cards/printings`; `type` and `set` can be repeated. */
+  "card_printings",
   /** `GET /cards/new`. */
   "new_cards",
   /** Shop prices, their trend and the expected price. */

@@ -3,6 +3,9 @@
  * their vocabulary, the cards added lately, and prices.
  */
 
+import fs from "node:fs";
+import path from "node:path";
+import Database from "better-sqlite3";
 import { expect, test } from "@playwright/test";
 import { client, expectContract } from "./fixtures/api-client";
 
@@ -40,6 +43,82 @@ test("the search takes the website's filters and orders", async ({
     const refused = await api.get(`/cards?${bad}`);
     expect(refused.status, bad).toBe(400);
     expect(refused.body.error.code, bad).toBe("INVALID_INPUT");
+  }
+});
+
+test("types and products are unions, and a product's name can hold a comma", async ({
+  request,
+}) => {
+  const DIR = fs.readFileSync("tests/e2e/.datadir", "utf8").trim();
+  const db = new Database(path.join(DIR, "digimon.db"));
+  const products = { "BT1-084": "Start, Deck", "BT1-021": "Other" };
+  try {
+    const put = db.prepare(`UPDATE cards SET set_names = ? WHERE code = ?`);
+    for (const [code, name] of Object.entries(products)) put.run(name, code);
+
+    const api = await client(request);
+    const search = async (query: string) =>
+      codes((await api.get(`/cards?q=BT1-0&sort=code&${query}`)).body);
+    expect(await search("set=Start%2C%20Deck")).toEqual(["BT1-084"]);
+    expect(await search("set=Start%2C%20Deck&set=Other")).toEqual([
+      "BT1-021",
+      "BT1-084",
+    ]);
+    const only = {
+      Tamer: await search("type=Tamer"),
+      Option: await search("type=Option"),
+    };
+    expect(only.Tamer.length).toBeGreaterThan(0);
+    expect(only.Option.length).toBeGreaterThan(0);
+    expect(await search("type=Tamer&type=Option")).toEqual(
+      [...only.Tamer, ...only.Option].sort(),
+    );
+  } finally {
+    db.exec(`UPDATE cards SET set_names = NULL WHERE set_names IN ('Start, Deck', 'Other')`);
+    db.close();
+  }
+});
+
+test("a search can list every printing on its own", async ({ request }) => {
+  const DIR = fs.readFileSync("tests/e2e/.datadir", "utf8").trim();
+  const db = new Database(path.join(DIR, "digimon.db"));
+  try {
+    const put = db.prepare(
+      `INSERT INTO card_images (code, lang, variant, image_url)
+       VALUES ('BT1-084', 'ja', ?, ?)`,
+    );
+    for (const v of ["", "_P1"]) put.run(v, `https://example.com/${v}.png`);
+
+    const api = await client(request);
+    const list = async (query: string) =>
+      (await api.get(`/cards/printings?q=BT1-08&sort=code&${query}`)).body;
+    const all = await list("");
+    expectContract("PrintingPage", all);
+    const found = all.items.filter(
+      (i: { card: { code: string } }) => i.card.code === "BT1-084",
+    );
+    expect(found.map((i: { variant: string }) => i.variant)).toEqual([
+      "",
+      "_P1",
+    ]);
+    expect(found[1].image_url).toBe("https://example.com/_P1.png");
+    // The base printing is the picture the plain search shows.
+    expect(found[0].image_url).toBe(found[0].card.image_url);
+    // One more than the cards, for the one more printing.
+    const cards = (await api.get("/cards?q=BT1-08")).body;
+    expect(all.total).toBe(cards.total + 1);
+
+    // Owning one printing is not owning the other.
+    const shelf = "/cards/BT1-084/collection";
+    await api.put(shelf, { variant: "_P1", quantity: 1 });
+    const owned = await list("owned=yes");
+    expect(owned.items.map((i: { variant: string }) => i.variant)).toEqual([
+      "_P1",
+    ]);
+    await api.put(shelf, { variant: "_P1", quantity: 0 });
+  } finally {
+    db.exec(`DELETE FROM card_images WHERE code = 'BT1-084'`);
+    db.close();
   }
 });
 

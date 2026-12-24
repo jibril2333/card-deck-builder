@@ -4,6 +4,7 @@
  *
  * Each filter means what it means on the website: two colours are an
  * intersection, every other list is a union, and `set` is a product title.
+ * Titles contain commas, so `set` is only ever repeated and never split.
  */
 
 import type { CardLang } from "@/lib/card-lang";
@@ -32,8 +33,7 @@ export function cardFilters(url: URL, meId: string): DigimonFilters {
       throw new ApiError("INVALID_INPUT", `color 不认识 ${c}。`);
     }
   }
-  const type = stringParam(url, "type");
-  const set = stringParam(url, "set");
+  const sets = url.searchParams.getAll("set").filter(Boolean);
   // One level, or a range of them.
   const level = intParam(url, "level", { min: 2, max: 7 });
   const bound = (name: string, max: number) =>
@@ -55,11 +55,11 @@ export function cardFilters(url: URL, meId: string): DigimonFilters {
         ? "all"
         : "name",
     colors: colors.length ? colors : undefined,
-    card_types: type ? [type] : undefined,
+    card_types: some("type"),
     rarities: some("rarity"),
     forms: some("form"),
     attributes: some("attribute"),
-    sets: set ? [set] : undefined,
+    sets: sets.length ? sets : undefined,
     level_min: level ?? bound("level_min", 7),
     level_max: level ?? bound("level_max", 7),
     play_cost_min: bound("play_cost_min", 99),
