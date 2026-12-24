@@ -6,7 +6,8 @@ same decks as the website. The contract lives HERE, as
 repositories editing one contract is how the two halves stop agreeing.
 
 The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/cards`,
-`/cards/{id}`, `/sets`, `/decks` (GET/POST), `/decks/import` (POST),
+`/cards/filters`, `/cards/new`, `/cards/{id}`, `/cards/{id}/prices`
+(GET/PATCH), `/sets`, `/decks` (GET/POST), `/decks/import` (POST),
 `/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
 `/decks/{id}/export`. Everything except `/meta` and the login needs
 `Authorization: Bearer <token>`.
@@ -69,7 +70,8 @@ and both blind recoveries are wrong.
 `tests/e2e/api-v1.spec.ts` drives all of this over HTTP, including a test
 that every response's keys match the published schema exactly — a contract
 document that drifts from the server is worse than none.
-`tests/e2e/api-v1-manage.spec.ts` covers appearance, import and deletion.
+`tests/e2e/api-v1-manage.spec.ts` covers appearance, import and deletion,
+`tests/e2e/api-v1-cards.spec.ts` the filters, new cards and prices.
 `tests/e2e/api-v1-pool.spec.ts` makes a pool in the browser and edits it over
 HTTP, which is the actual arrangement and also proves the two surfaces share
 one implementation.

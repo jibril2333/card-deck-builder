@@ -3,34 +3,8 @@
  * pack it is for, importing one from text, and deleting it.
  */
 
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { API_USER } from "./fixtures/seed";
-
-async function client(request: APIRequestContext) {
-  const res = await request.post("/api/v1/session", {
-    data: { email: API_USER.email, password: API_USER.password },
-  });
-  expect(res.status(), await res.text()).toBe(200);
-  const headers = { Authorization: `Bearer ${(await res.json()).token}` };
-  const call =
-    (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE") =>
-    async (path: string, data?: object) => {
-      const r = await request.fetch(`/api/v1${path}`, {
-        method,
-        headers,
-        data,
-      });
-      const text = await r.text();
-      return { status: r.status(), body: text ? JSON.parse(text) : null };
-    };
-  return {
-    get: call("GET"),
-    post: call("POST"),
-    patch: call("PATCH"),
-    put: call("PUT"),
-    delete: call("DELETE"),
-  };
-}
+import { expect, test } from "@playwright/test";
+import { client } from "./fixtures/api-client";
 
 const imported = (text: string, name = "") => ({
   client_request_id: crypto.randomUUID(),

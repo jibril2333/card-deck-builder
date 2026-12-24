@@ -52,6 +52,21 @@ export function intParam(
   return n;
 }
 
+/** Which page of a list, and where that starts. */
+export function paging(url: URL): {
+  page: number;
+  pageSize: number;
+  offset: number;
+} {
+  const page = intParam(url, "page", { min: 1, max: 10_000, fallback: 1 })!;
+  const pageSize = intParam(url, "page_size", {
+    min: 1,
+    max: 100,
+    fallback: 40,
+  })!;
+  return { page, pageSize, offset: (page - 1) * pageSize };
+}
+
 /**
  * A repeatable parameter, accepting both spellings.
  *

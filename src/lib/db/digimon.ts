@@ -226,6 +226,38 @@ export function distinct(col: keyof DigimonCard): string[] {
 }
 
 /**
+ * The same, with each value's name in a language, the commonest first.
+ *
+ * The name is the one most of its translated cards carry: a handful of rows
+ * are translated differently from the rest. English is the data's own.
+ */
+export function distinctNamed(
+  col: "form" | "attribute",
+  lang: string,
+): { value: string; label: string }[] {
+  const rows = db()
+    .prepare(
+      `SELECT c.${col} AS value, t.${col} AS label, COUNT(*) AS n
+         FROM cards c
+         LEFT JOIN card_translations t ON t.code = c.code AND t.lang = ?
+        WHERE c.${col} IS NOT NULL AND c.${col} != ''
+        GROUP BY 1, 2 ORDER BY n DESC`,
+    )
+    .all(lang) as { value: string; label: string | null; n: number }[];
+  const named = new Map<string, { label: string | null; n: number }>();
+  for (const { value, label, n } of rows) {
+    const seen = named.get(value);
+    named.set(value, {
+      label: seen?.label || label,
+      n: n + (seen?.n ?? 0),
+    });
+  }
+  return [...named]
+    .sort(([, a], [, b]) => b.n - a.n)
+    .map(([value, { label }]) => ({ value, label: label || value }));
+}
+
+/**
  * Every individual product name across the whole card pool, deduped + sorted,
  * for the browse page's set filter.
  */

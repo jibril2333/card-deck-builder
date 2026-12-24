@@ -17,6 +17,12 @@ export const CAPABILITIES = [
   "session",
   /** Card search and card detail. */
   "cards",
+  /** The website's card filters and sorting, and `GET /cards/filters`. */
+  "card_filters",
+  /** `GET /cards/new`. */
+  "new_cards",
+  /** Shop prices, their trend and the expected price. */
+  "card_prices",
   /** Deck list and deck detail, including friends' decks read-only. */
   "decks",
   /** Create, rename, note, lock; card quantities and held counts. */
