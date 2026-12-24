@@ -281,6 +281,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error("[sync] ERROR:", (e as Error).message);
+  console.error("[sync] ERROR:", e);
   process.exit(1);
 });

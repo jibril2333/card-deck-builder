@@ -47,6 +47,18 @@ There is no staging copy, so writes land as they happen. In its place:
   network error, a 5xx or a 429. The per-set scrapers skip a failed set and
   carry on.
 
+A script that fails does not stop the ones after it. Each reads its own source
+and upserts, so none needs the one before it to have succeeded; the reconcile
+step is the only one that removes anything, and it acts only on what the
+official sites printed in this run. The changelog is written whatever failed,
+because the next run's snapshot already contains what the others wrote.
+
+A run ends as `ok`, `partial` (some scripts failed) or `failed` (all of them
+did). The status file lists each failure with its stage, script and reason. The
+reason is the last message on the script's stderr
+(`src/lib/refresh-result.ts`), so a script that gives up prints the error
+itself, not only its message: for a failed request the cause is the useful half.
+
 A set with no cards is usually one the site has not published yet. The metadata
 scraper reports those prefixes separately; a changed page shows up as the run
 total going to zero.
@@ -56,7 +68,9 @@ total going to zero.
 A push to `main` replaces the container, including in the middle of a run.
 `refresh-resume.json` holds the stages not finished. The daemon reads it at
 startup and carries on (`trigger: "resume"`), starting the interrupted stage
-again from its beginning. The panel shows 已暂停,重启后继续 while a status says
+again from its beginning. The file also carries the start time and the failures
+so far, and the snapshot is kept, so the changelog and the notification cover
+the whole run. The panel shows 已暂停,重启后继续 while a status says
 "running", no lock is held and that file exists.
 
 There is no SIGTERM handler: the daemon is not PID 1, and an interruption is
@@ -69,7 +83,7 @@ stale prices, and leaves a newly added column empty for the rows it skips.
 
 | file | written by | holds |
 |---|---|---|
-| `refresh-status.json` | the daemon | the stage that is running, or the last result |
+| `refresh-status.json` | the daemon | the stage that is running, or the last result and what failed in it |
 | `refresh-progress-<script>.json` | each script | how far through its list it is |
 | `refresh.log` | the daemon | the log |
 | `refresh-schedule.json` | the app | the schedule |
@@ -108,8 +122,9 @@ cards have text), not a flow (how many changed). A run narrowed by `--only`,
   title, because it can make an existing deck illegal. A run that changed
   nothing sends nothing. With new cards in it, a tap opens `/digimon/new`,
   which lists cards by the day they were added; otherwise the settings page.
-- **The run failed.** Highest priority. It names the stage and says the later
-  ones did not run; what earlier stages wrote stays.
+- **A source failed.** One line per source with its reason, in the same message
+  as what the others changed. It is sent even when nothing changed. The highest
+  priority is for a run in which every source failed.
 - **A source changed level**, including its recovery.
 - **A missing card got cheaper.** See [prices.md](prices.md#price-drops).
 

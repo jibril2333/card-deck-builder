@@ -7,7 +7,6 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import {
-  buildFailureNotification,
   buildPriceDropNotification,
   buildRefreshNotification,
 } from "@/lib/refresh-notify";
@@ -15,7 +14,7 @@ import { seedDigimonDb, seedUserDb } from "./e2e/fixtures/seed";
 
 const SITE = "https://example.test";
 const ADMIN = `${SITE}/digimon/admin`;
-const opts = { siteUrl: SITE };
+const opts = { siteUrl: SITE, outcome: "ok" as const, failures: [] };
 
 describe("buildRefreshNotification", () => {
   it("says nothing when nothing changed", () => {
@@ -40,7 +39,7 @@ describe("buildRefreshNotification", () => {
     const click = (
       summary: Parameters<typeof buildRefreshNotification>[0],
       siteUrl = SITE,
-    ) => buildRefreshNotification(summary, { siteUrl })!.click;
+    ) => buildRefreshNotification(summary, { ...opts, siteUrl })!.click;
     expect(click({ cardsAdded: 3, total: 3 })).toBe(`${SITE}/digimon/new`);
     expect(click({ cardsAdded: 3, restrictions: 1, total: 4 })).toBe(
       `${SITE}/digimon/new`,
@@ -84,14 +83,51 @@ describe("buildRefreshNotification", () => {
     expect(note.body).toContain("新卡图 ja 12/en 3");
   });
 
-  it("reports a failure at max priority, without claiming a rollback", () => {
-    const note = buildFailureNotification("text", 1, { adminUrl: ADMIN });
-    expect(note.priority).toBe(5);
+  const cn = {
+    stage: "text",
+    script: "scrape-digimon-cn.ts",
+    reason: "page 1: HTTP 504",
+  };
+  const pao = { stage: "prices", script: "scrape-pao-prices.ts", reason: "exit 1" };
+
+  it("names what failed, with the reason, beside what did update", () => {
+    const note = buildRefreshNotification(
+      { cardsAdded: 5, total: 5 },
+      { ...opts, outcome: "partial", failures: [cn, pao] },
+    )!;
+    expect(note.title).toBe("卡表更新 · 失败 2 项");
+    expect(note.body).toBe(
+      "新卡 5\n失败:中文(page 1: HTTP 504)\n失败:PAO(exit 1)",
+    );
+    expect(note.priority).toBe(4);
+    expect(note.click).toBe(`${SITE}/digimon/new`);
+  });
+
+  it("sends a failure even when nothing else changed", () => {
+    const note = buildRefreshNotification(
+      { total: 0 },
+      { ...opts, outcome: "partial", failures: [cn] },
+    )!;
+    expect(note.body).toBe("失败:中文(page 1: HTTP 504)");
+    expect(note.click).toBe(ADMIN);
+  });
+
+  it("keeps the ban list in the title when a source failed too", () => {
+    const note = buildRefreshNotification(
+      { restrictions: 1, total: 1 },
+      { ...opts, outcome: "partial", failures: [cn] },
+    )!;
+    expect(note.title).toBe("卡表更新 · 禁限变动 1 · 失败 1 项");
+  });
+
+  it("reports a run that updated nothing at max priority", () => {
+    const note = buildRefreshNotification(
+      {},
+      { ...opts, outcome: "failed", failures: [cn] },
+    )!;
     expect(note.title).toBe("卡表更新失败");
-    expect(note.body).toContain("text 阶段失败");
-    expect(note.body).toContain("其后的阶段未运行");
-    // The daemon writes the live database; nothing is thrown away on failure.
-    expect(note.body).not.toContain("没有被改动");
+    expect(note.body).toBe("失败:中文(page 1: HTTP 504)");
+    expect(note.priority).toBe(5);
   });
 });
 
@@ -141,6 +177,17 @@ describe("buildPriceDropNotification", () => {
  * the configured URL, and above all that nothing here can fail a refresh.
  */
 describe("notify-refresh.ts", () => {
+  /** The daemon's arguments for a run whose only script failed. */
+  const FAILED = [
+    "failed",
+    "{}",
+    "10",
+    "10",
+    JSON.stringify([
+      { stage: "restrictions", script: "scrape-restrictions.ts", reason: "HTTP 503" },
+    ]),
+  ];
+
   let dir: string | null = null;
   const ROOT = process.cwd();
 
@@ -245,6 +292,15 @@ describe("notify-refresh.ts", () => {
     expect(r.stderr).toContain("unreadable");
   });
 
+  it("reports the failures even when the summary is lost", async () => {
+    const { body } = await run(["partial", "not json at all", "", "", FAILED[4]], {});
+    expect(body).toMatchObject({
+      title: "卡表更新 · 失败 1 项",
+      message: "失败:禁限(HTTP 503)",
+      priority: 4,
+    });
+  });
+
   it("stays quiet, and exits 0, when no token is configured", async () => {
     const quiet = fs.mkdtempSync(path.join(os.tmpdir(), "cdb-ntfy-none-"));
     const out = await notify(["ok", JSON.stringify({ total: 5, cardsAdded: 5 })], {
@@ -266,7 +322,7 @@ describe("notify-refresh.ts", () => {
       JSON.stringify({ enabled: true, url: "http://127.0.0.1:1", topic: "dcg", token: "tk_test" }),
     );
     // notify() asserts exit 0 itself, by not throwing.
-    const out = await notify(["failed", "text-ja", "1"], { CDB_DATA_DIR: quiet });
+    const out = await notify(FAILED, { CDB_DATA_DIR: quiet });
     expect(out).toMatch(/ntfy/);
     fs.rmSync(quiet, { recursive: true, force: true });
   });
@@ -329,15 +385,14 @@ describe("notify-refresh.ts", () => {
   }, 30_000);
 
   it("links to the address saved on the settings page", async () => {
-    const failed = ["failed", "价格与读音", "1"];
-    const { body } = await run(failed, {}, {
+    const { body } = await run(FAILED, {}, {
       siteUrl: "https://deck.example.com",
     });
     expect(body).toMatchObject({
       click: "https://deck.example.com/digimon/admin",
     });
     expect(
-      (await run(failed, {}, { siteUrl: "" })).body,
+      (await run(FAILED, {}, { siteUrl: "" })).body,
     ).not.toHaveProperty("click");
   }, 30_000);
 });

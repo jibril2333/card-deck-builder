@@ -3,6 +3,7 @@ import path from "node:path";
 import { isAdmin } from "@/lib/auth/admin";
 import { REFRESH_STAGE_IDS } from "@/lib/refresh-stages";
 import { clearProgress, readProgress } from "@/lib/refresh-progress";
+import type { RefreshFailure, RefreshOutcome } from "@/lib/refresh-result";
 import { healthReport } from "@/lib/scrape-health";
 import { getMessages } from "@/lib/i18n/server";
 import { readJsonFile } from "@/lib/json-file";
@@ -34,9 +35,11 @@ const STAGES = REFRESH_STAGE_IDS;
 
 type Status = {
   /** "paused" = a container replacement stopped it; the next start resumes. */
-  state: "idle" | "running" | "ok" | "failed" | "paused";
+  state: "idle" | "running" | "paused" | RefreshOutcome;
   message?: string;
   stages?: string;
+  /** What did not update in the last run; absent when everything did. */
+  failures?: RefreshFailure[];
   startedAt?: string;
   updatedAt?: string;
 };

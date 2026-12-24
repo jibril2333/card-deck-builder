@@ -189,6 +189,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("ERROR:", (err as Error).message);
+  console.error("ERROR:", err);
   process.exit(1);
 });

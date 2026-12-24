@@ -375,8 +375,8 @@ async function main() {
     );
   }
   db.close();
-  // Exit non-zero so the refresh aborts instead of carrying on with a DB that
-  // is missing whatever the failing sets were supposed to contain.
+  // Exit non-zero so the run reports it: the DB is missing whatever the
+  // failing sets were supposed to contain.
   if (failed > 0) {
     console.error(`[jp] ${failed} set(s) failed the sanity gate`);
     process.exit(1);

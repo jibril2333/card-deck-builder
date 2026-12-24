@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { REFRESH_STAGES } from "@/lib/refresh-stages";
+import type { RefreshFailure, RefreshOutcome } from "@/lib/refresh-result";
 import { useI18n } from "@/lib/i18n/client";
 import { formatTimestamp } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 
 type Status = {
-  state: "idle" | "running" | "ok" | "failed" | "paused";
+  state: "idle" | "running" | "paused" | RefreshOutcome;
   message?: string;
   stages?: string;
   startedAt?: string;
   updatedAt?: string;
+  /** What did not update in the last run. */
+  failures?: RefreshFailure[];
   running?: boolean;
   /** Every script walking a list right now — the price stage runs two. */
   progress?: {
@@ -208,7 +211,7 @@ export function RefreshCardsPanel() {
           type="button"
           onClick={start}
           disabled={running || submitting}
-          className="text-sm px-3 py-1.5 rounded-md bg-[var(--color-accent)] text-[var(--color-accent-fg)] font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
+          className="shrink-0 text-sm px-3 py-1.5 rounded-md bg-[var(--color-accent)] text-[var(--color-accent-fg)] font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
         >
           {running ? m.admin.updating : submitting ? m.admin.submitting : m.admin.updateNow}
         </button>
@@ -223,9 +226,34 @@ export function RefreshCardsPanel() {
         ) : null}
       </div>
 
-      {running ? <RunProgress status={status} /> : null}
+      {running ? (
+        <RunProgress status={status} />
+      ) : (
+        <Failures failures={status?.failures ?? []} />
+      )}
       <SourceHealth status={status} />
       {error ? <p className="text-xs text-red-500">{error}</p> : null}
+    </div>
+  );
+}
+
+/** The sources the last run could not update, each with its reason. */
+function Failures({ failures }: { failures: RefreshFailure[] }) {
+  const { m } = useI18n();
+  if (failures.length === 0) return null;
+  return (
+    <div className="rounded-md border border-red-500/40 bg-red-500/5 p-2.5 space-y-1">
+      {failures.map((f) => (
+        <div
+          key={f.script}
+          className="flex items-baseline justify-between gap-3 text-xs"
+        >
+          <span className="shrink-0">{scriptName(m, f.script) ?? f.script}</span>
+          <span className="min-w-0 break-words text-right text-[var(--color-muted-fg)]">
+            {f.reason}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -270,6 +298,8 @@ function StateBadge({ state }: { state: Status["state"] }) {
     idle: { text: m.admin.stateIdle, cls: "text-[var(--color-muted-fg)]" },
     running: { text: m.admin.stateRunning, cls: "text-[var(--color-accent)]" },
     ok: { text: m.admin.stateOk, cls: "text-emerald-500" },
+    // Some sources updated and some did not; the list below names the latter.
+    partial: { text: m.admin.statePartial, cls: "text-amber-500" },
     failed: { text: m.admin.stateFailed, cls: "text-red-500" },
     // Stopped by a container replacement, not by an error. The remaining
     // stages run by themselves when the new container starts.

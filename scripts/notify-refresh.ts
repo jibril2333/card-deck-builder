@@ -1,8 +1,8 @@
 /**
  * Push a refresh result to ntfy.
  *
- *   npx tsx scripts/notify-refresh.ts ok '<summary json>' [cardsBefore] [cardsAfter]
- *   npx tsx scripts/notify-refresh.ts failed '<stage>' [exitCode]
+ *   npx tsx scripts/notify-refresh.ts <ok|partial|failed> '<summary json>' \
+ *     [cardsBefore] [cardsAfter] ['<failures json>']
  *
  * Called by the refresh daemon at the very end of a run. It NEVER fails the
  * refresh: a scraped, validated, swapped-in database is not worth throwing
@@ -32,13 +32,13 @@ import { readJsonFile } from "../src/lib/json-file";
 import { findPriceDrops, parsePriceReferences } from "../src/lib/price-watch";
 import {
   adminLink,
-  buildFailureNotification,
   buildPriceDropNotification,
   buildRefreshNotification,
   sendNtfy,
   type Notification,
   type RefreshSummary,
 } from "../src/lib/refresh-notify";
+import type { RefreshFailure, RefreshOutcome } from "../src/lib/refresh-result";
 import {
   buildHealthNotification,
   healthReport,
@@ -132,49 +132,52 @@ async function sendPriceDrops(siteUrl: string): Promise<void> {
   fs.renameSync(`${file}.tmp`, file);
 }
 
+/** One of the daemon's JSON arguments; unreadable is logged and empty. */
+function parseArg<T>(name: string, raw: string | undefined, empty: T): T {
+  if (!raw) return empty;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    console.error(`[ntfy] unreadable ${name} JSON — treated as empty`);
+    return empty;
+  }
+}
+
 async function main() {
   const siteUrl = loadConfig().siteUrl ?? "";
-  const adminUrl = adminLink(siteUrl);
-  const [kind, arg, a, b] = process.argv.slice(2);
+  const [kind, summaryArg, before, after, failuresArg] = process.argv.slice(2);
 
-  // Source health goes out on BOTH paths, and before the run's own result: a
-  // stage that failed outright is the loud case, and the quiet one — a source
-  // that still exits 0 while returning nothing — is exactly what would
-  // otherwise be buried under it.
-  await sendHealth(adminUrl);
+  // Source health goes out whatever the outcome, and before the run's own
+  // result: a script that failed outright is the loud case, and the quiet one
+  // — a source that still exits 0 while returning nothing — is exactly what
+  // would otherwise be buried under it.
+  await sendHealth(adminLink(siteUrl));
 
-  // On both paths too: prices written before some later stage failed are still
-  // tonight's prices. Its own catch, so that a database it cannot read does
-  // not cost the message about the run itself.
+  // Whatever the outcome too: prices written while some other source failed
+  // are still tonight's prices. Its own catch, so that a database it cannot
+  // read does not cost the message about the run itself.
   await sendPriceDrops(siteUrl).catch((e) =>
     console.error(`[ntfy] price drops: ${(e as Error).message}`),
   );
 
-  if (kind === "failed") {
-    await send(
-      buildFailureNotification(arg || "refresh", Number(a ?? 1), { adminUrl }),
-    );
-    return;
-  }
-  if (kind !== "ok") {
+  if (kind !== "ok" && kind !== "partial" && kind !== "failed") {
     console.error(
-      "usage: notify-refresh.ts ok '<summary json>' [before] [after] | failed <stage> [exit]",
+      "usage: notify-refresh.ts <ok|partial|failed> '<summary json>' [before] [after] ['<failures json>']",
     );
     return;
   }
+  const outcome: RefreshOutcome = kind;
 
-  let summary: RefreshSummary;
-  try {
-    summary = JSON.parse(arg || "{}");
-  } catch {
-    console.error("[ntfy] unreadable summary JSON — skipping");
-    return;
-  }
-  const note = buildRefreshNotification(summary, {
-    cardsBefore: a ? Number(a) : undefined,
-    cardsAfter: b ? Number(b) : undefined,
-    siteUrl,
-  });
+  const note = buildRefreshNotification(
+    parseArg<RefreshSummary>("summary", summaryArg, {}),
+    {
+      outcome,
+      failures: parseArg<RefreshFailure[]>("failures", failuresArg, []),
+      cardsBefore: before ? Number(before) : undefined,
+      cardsAfter: after ? Number(after) : undefined,
+      siteUrl,
+    },
+  );
   if (!note) {
     console.error("[ntfy] nothing changed — not sending");
     return;
