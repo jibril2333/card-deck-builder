@@ -43,6 +43,20 @@ export const CAPABILITIES = [
   "deck_stats",
   /** `GET /restrictions`. */
   "restrictions",
+  /** `PUT /decks/order`. */
+  "deck_order",
+  /** `GET /decks/{id}/insights`: search targets, ジョグレス pairs, a link. */
+  "deck_insights",
+  /** 调整备忘: `/decks/{id}/swaps`. */
+  "deck_swaps",
+  /** 游戏知识: `GET /rules`. */
+  "rules",
+  /** `POST /accounts` makes an account with an invite. */
+  "register",
+  /** `/account`: password, passkeys, and moving one's data. */
+  "account",
+  /** Maintenance for administrators: `/admin/…`. */
+  "admin",
   /** `GET /decks/{id}/export` returns the canonical decklist text. */
   "export_text",
 ] as const;

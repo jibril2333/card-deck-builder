@@ -126,6 +126,20 @@ export function cardsNewerThan(
 }
 
 /**
+ * How many copies in the list need a pack newer than the version. In copies,
+ * not distinct cards: "3 张" is what a player counts, and it is the number
+ * they would have to take out.
+ */
+export function copiesNewerThan(
+  version: string | null,
+  cards: { code: string; set_names?: string | null; quantity: number }[],
+  order: SetOrder,
+): number {
+  const newer = new Set(cardsNewerThan(version, cards, order).map((c) => c.code));
+  return cards.reduce((n, c) => (newer.has(c.code) ? n + c.quantity : n), 0);
+}
+
+/**
  * A pack's title without its product type, for a list of packs.
  *
  * "Extra Booster", "Starter Deck" and the like are the same handful of words

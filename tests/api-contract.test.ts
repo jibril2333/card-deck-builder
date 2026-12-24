@@ -30,6 +30,7 @@ const CODES: ApiErrorCode[] = [
   "REVISION_REQUIRED",
   "DECK_LOCKED",
   "RATE_LIMITED",
+  "REFRESH_IN_PROGRESS",
   "SERVER_ERROR",
 ];
 

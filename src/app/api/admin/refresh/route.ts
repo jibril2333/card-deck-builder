@@ -1,121 +1,34 @@
-import fs from "node:fs";
-import path from "node:path";
+import { refreshStatus, requestRefresh } from "@/lib/admin/refresh";
 import { isAdmin } from "@/lib/auth/admin";
-import { REFRESH_STAGE_IDS } from "@/lib/refresh-stages";
-import { clearProgress, readProgress } from "@/lib/refresh-progress";
-import type { RefreshFailure, RefreshOutcome } from "@/lib/refresh-result";
-import { healthReport } from "@/lib/scrape-health";
 import { getMessages } from "@/lib/i18n/server";
-import { readJsonFile } from "@/lib/json-file";
 
 /**
  * Admin endpoint behind the "更新卡牌数据" button.
  *
  * GET  → current refresh status (for polling)
  * POST → request a refresh
- *
- * POST only drops a request file into the data directory and returns;
- * scripts/refresh-daemon.ts, beside the server in the same container, picks it
- * up on its next tick. See docs/refresh.md.
  */
 export const dynamic = "force-dynamic";
 
-const DATA_DIR =
-  process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync");
-const STATUS_FILE = path.join(DATA_DIR, "refresh-status.json");
-const REQUEST_FILE = path.join(DATA_DIR, "refresh-request");
-const LOCK_DIR = path.join(DATA_DIR, ".refresh.lock");
-/** Left by a run that never reached its end; the daemon finishes it on its
- *  next start. See scripts/refresh-daemon.ts. */
-const RESUME_FILE = path.join(DATA_DIR, "refresh-resume.json");
-
-/** Single source shared with the admin panel; kept in step with the shell
- *  script by tests/refresh-stages.test.ts. */
-const STAGES = REFRESH_STAGE_IDS;
-
-type Status = {
-  /** "paused" = a container replacement stopped it; the next start resumes. */
-  state: "idle" | "running" | "paused" | RefreshOutcome;
-  message?: string;
-  stages?: string;
-  /** What did not update in the last run; absent when everything did. */
-  failures?: RefreshFailure[];
-  startedAt?: string;
-  updatedAt?: string;
-};
-
-function readStatus(): Status {
-  return (readJsonFile(STATUS_FILE) as Status | undefined) ?? { state: "idle" };
-}
-
 export async function GET() {
   if (!(await isAdmin())) return new Response("forbidden", { status: 403 });
-  const status = readStatus();
-  // The status file records how the LAST run ended; the lock is what says a
-  // run is happening right now. Without this a crashed run would leave the
-  // button greyed out as "running" forever.
-  const running = fs.existsSync(LOCK_DIR) || fs.existsSync(REQUEST_FILE);
-  return Response.json({
-    ...status,
-    // No lock and a status still saying "running" means the process went away
-    // mid-run. A resume file says why: the container was replaced, and the
-    // rest of the stages are waiting for the new one — that is a pause, not a
-    // failure. Deploys are frequent enough that the difference matters.
-    state: running
-      ? "running"
-      : status.state === "running"
-        ? fs.existsSync(RESUME_FILE)
-          ? "paused"
-          : "failed"
-        : status.state,
-    running,
-    // Only while something is actually in flight: leftover counts from a run
-    // that has finished are numbers pretending to be news. Plural: the price
-    // stage runs its two scrapes at once.
-    progress: running ? readProgress() : [],
-    // Always: a source that stopped returning rows is a fact about the data
-    // sitting in the database right now, not about the run in flight.
-    health: healthReport(),
-  });
+  return Response.json(refreshStatus());
 }
 
 export async function POST(req: Request) {
   const m = await getMessages();
   if (!(await isAdmin())) return new Response("forbidden", { status: 403 });
 
-  if (fs.existsSync(LOCK_DIR) || fs.existsSync(REQUEST_FILE)) {
+  // No body = full refresh.
+  const body = (await req.json().catch(() => null)) as {
+    stages?: unknown;
+  } | null;
+  const asked = requestRefresh(body?.stages);
+  if (!asked.ok) {
     return Response.json(
-      { ok: false, error: m.admin.refreshInProgress },
-      { status: 409 },
+      { ok: false, error: m.admin[asked.reason] },
+      { status: asked.reason === "refreshInProgress" ? 409 : 500 },
     );
   }
-
-  let stages: string[] = [];
-  try {
-    const body = (await req.json()) as { stages?: unknown };
-    if (Array.isArray(body.stages)) {
-      stages = body.stages.filter(
-        (s): s is string => typeof s === "string" && STAGES.includes(s),
-      );
-    }
-  } catch {
-    // No body = full refresh.
-  }
-
-  try {
-    // A new run starts with no progress: the panel would otherwise show the
-    // last run's tail for the seconds before the first script reports.
-    clearProgress();
-    // The host script re-validates every stage name; this is defence in depth,
-    // not the only check.
-    fs.writeFileSync(REQUEST_FILE, stages.join(" "), "utf8");
-  } catch (err) {
-    console.error("[admin/refresh] could not write request file:", err);
-    return Response.json(
-      { ok: false, error: m.admin.cannotWriteRequest },
-      { status: 500 },
-    );
-  }
-
-  return Response.json({ ok: true, stages: stages.length ? stages : STAGES });
+  return Response.json(asked);
 }

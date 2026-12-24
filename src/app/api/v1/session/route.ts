@@ -10,9 +10,7 @@
  * on the phone leaves the browser signed in — two devices, two sessions.
  */
 
-import { verifyPassword } from "@/lib/auth/repo";
-import { createSession, deleteSession } from "@/lib/auth/repo";
-import { findSession } from "@/lib/auth/repo";
+import { deleteSession, findSession, verifyPassword } from "@/lib/auth/repo";
 import {
   addressFrom,
   checkLogin,
@@ -23,13 +21,9 @@ import {
 import { requireCaller } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/errors";
 import { api, json, noContent, readJson } from "@/lib/api/handler";
-import type { User } from "@/lib/auth/types";
+import { accountView, openSession } from "@/lib/api/session";
 
 export const dynamic = "force-dynamic";
-
-function account(user: User) {
-  return { id: user.id, display_name: user.display_name, email: user.email };
-}
 
 export const POST = api(async (req) => {
   const body = await readJson(req);
@@ -59,19 +53,14 @@ export const POST = api(async (req) => {
   }
   recordSuccess(keys);
 
-  const session = createSession(user.id);
-  return json({
-    account: account(user),
-    expires_at: new Date(session.expires_at).toISOString(),
-    token: session.id,
-  });
+  return json(openSession(user));
 });
 
 export const GET = api(async (req) => {
   const { user, token } = await requireCaller(req);
   const session = findSession(token)!;
   return json({
-    account: account(user),
+    account: accountView(user),
     expires_at: new Date(session.expires_at).toISOString(),
   });
 });

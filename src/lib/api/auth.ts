@@ -22,7 +22,8 @@
 
 import { findSession, findUserById, renewSession } from "@/lib/auth/repo";
 import type { User } from "@/lib/auth/types";
-import { unauthenticated } from "./errors";
+import { isAdminUser } from "@/lib/auth/admin";
+import { forbidden, unauthenticated } from "./errors";
 
 /** The raw token, or null when the header is absent or not a Bearer one. */
 function bearerToken(req: Request): string | null {
@@ -55,4 +56,11 @@ export async function requireCaller(req: Request): Promise<Caller> {
   const user = await findUserById(session.user_id);
   if (!user) throw unauthenticated();
   return { user, token };
+}
+
+/** The caller, who may run the site's maintenance — see `auth/admin`. */
+export async function requireAdmin(req: Request): Promise<Caller> {
+  const caller = await requireCaller(req);
+  if (!isAdminUser(caller.user)) throw forbidden("仅管理员可用。");
+  return caller;
 }

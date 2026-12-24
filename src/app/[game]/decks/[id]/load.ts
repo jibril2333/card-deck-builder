@@ -33,10 +33,10 @@ import { DECK_TARGET } from "@/lib/deck-legality";
 import { deckStats, type StatPanel } from "@/lib/deck-stats";
 import { tallyColors } from "@/lib/deck-tally";
 import { deckThemeCss } from "@/lib/deck-theme";
-import { computeDeckJogress } from "@/lib/jogress";
+import { deckJogress } from "@/lib/deck-jogress";
 import {
   buildSetOrder,
-  cardsNewerThan,
+  copiesNewerThan,
   deckVersionOf,
 } from "@/lib/deck-version";
 import type { VersionOption } from "@/components/deck-version-picker";
@@ -135,29 +135,8 @@ export async function loadDeckView({ game, id, sp, me }: DeckViewParams) {
       digimon.getCardById(deck.cover_card_id))
     : undefined;
   // ジョグレス: which pairs already in this deck can make each card that DNA
-  // digivolves. Matched against the Japanese rows (that's where the condition
-  // is written — see lib/jogress) but displayed in the page's language.
-  const jaFacts = digimon.getJapaneseFacts(cards.map((c) => c.code));
-  const jogressPairs = computeDeckJogress(
-    cards.map((c) => {
-      const ja = jaFacts.get(c.code);
-      return {
-        id: c.id,
-        code: c.code,
-        name: c.name,
-        card_type: c.card_type,
-        color: c.color,
-        color2: c.color2,
-        level: c.level,
-        quantity: c.quantity,
-        jaName: ja?.name,
-        jaTraits: ja?.traits,
-        jaText: ja?.text,
-        jaEvoReq: ja?.evo_req,
-      };
-    }),
-    msgs.tile.words,
-  );
+  // digivolves.
+  const jogressPairs = deckJogress(cards, msgs.tile.words);
   const displayCard = (cardId: string) => {
     const c = cards.find((x) => x.id === cardId)!;
     const t = tMap.get(c.code);
@@ -213,18 +192,7 @@ export async function loadDeckView({ game, id, sp, me }: DeckViewParams) {
       name_en: s.name_en,
     })),
     autoVersion: deckVersionOf(cards, setOrder),
-    // Counted in COPIES, not distinct cards — "3 张" is what a player counts,
-    // and it's the number they'd have to take out.
-    newerThanVersion: (() => {
-      const newer = new Set(
-        cardsNewerThan(deck.version ?? null, cards, setOrder).map(
-          (c) => c.code,
-        ),
-      );
-      return cards
-        .filter((c) => newer.has(c.code))
-        .reduce((n, c) => n + c.quantity, 0);
-    })(),
+    newerThanVersion: copiesNewerThan(deck.version ?? null, cards, setOrder),
     adjustments: digimon.listDeckAdjustments(id),
     cards: cards.map((c) => {
       const t = tMap.get(c.code);

@@ -22,6 +22,8 @@
  */
 
 import type { CardLang } from "@/lib/card-lang";
+import { splitSetNames } from "@/lib/card-sets";
+import { effectRuns, type EffectRun } from "@/lib/cards/effect-runs";
 import {
   buildCardView,
   canonicalType,
@@ -56,7 +58,19 @@ export type CardSummary = {
 
 export type CardDetail = {
   card: CardSummary;
-  fields: { key: string; label: string; value: string }[];
+  fields: {
+    key: string;
+    label: string;
+    value: string;
+    /** `value` cut into its tags; empty when it has none. */
+    runs: EffectRun[];
+  }[];
+  /** The English name, when `card.name` is another one. */
+  original_name: string | null;
+  /** Products the card can be pulled from. */
+  sets: string[];
+  artist: string | null;
+  source_url: string | null;
   images: { variant: string; lang: string; url: string }[];
   rulings: { lang: string; question: string; answer: string }[];
 };
@@ -90,6 +104,8 @@ type DeckCard = {
   /** The shared held count the purchase stepper edits — see below. */
   owned_control_value: number;
   shared: boolean;
+  /** Copies on the caller's own shelf, over every printing. */
+  collected: number;
   price_yen: number | null;
   price_source: string | null;
 };
@@ -205,19 +221,28 @@ export function cardDetail(card: DigimonCard, langs: LangPair): CardDetail {
 
   // The words the card page prints, in the language the text was asked for.
   const labels = MESSAGES[langs.lang].card.fields;
-  const fields = visibleFields(view).map((key) => ({
-    key,
-    label: labels[key],
+  const fields = visibleFields(view).map((key) => {
     // Everything crosses the wire as a string: `dp` is a number, `link_dp` is
     // a number the site prints with a sign, and a client that has to switch
     // on the type of `value` to render a row has been given a worse job than
     // formatting one itself.
-    value: String(view[FIELD_SOURCE[key].base] ?? ""),
-  }));
+    const value = String(view[FIELD_SOURCE[key].base] ?? "");
+    const runs = effectRuns(value);
+    return {
+      key,
+      label: labels[key],
+      value,
+      runs: runs.some((r) => r.kind !== "text") ? runs : [],
+    };
+  });
 
   return {
     card: summary,
     fields,
+    original_name: summary.name === card.name ? null : card.name,
+    sets: splitSetNames(card.set_names),
+    artist: card.artist || null,
+    source_url: card.source_url || null,
     images: digimon
       .getCardImages(card.code, langs.artLang)
       .map((v) => ({ variant: v.variant, lang: v.lang, url: v.image_url })),
@@ -392,6 +417,10 @@ export function deckDetail(
     ? digimon.pooledOwnedForCards(peers)
     : new Map<string, number>();
 
+  // The caller's, not the owner's: "do I have this one" is asked of a
+  // friend's deck too.
+  const collected = digimon.getOwnedCounts(meId);
+
   let mainCount = 0;
   let eggCount = 0;
   let purchasedTotal = 0;
@@ -417,6 +446,7 @@ export function deckDetail(
       missing,
       owned_control_value: shared ? (pooledOwned.get(r.id) ?? 0) : r.purchased,
       shared,
+      collected: collected.get(r.id) ?? 0,
       price_yen: r.price,
       price_source:
         r.price == null

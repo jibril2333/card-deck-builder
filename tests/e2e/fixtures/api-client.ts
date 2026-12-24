@@ -5,9 +5,12 @@ import path from "node:path";
 import { expect, type APIRequestContext } from "@playwright/test";
 import { API_USER } from "./seed";
 
-export async function client(request: APIRequestContext) {
+export async function client(
+  request: APIRequestContext,
+  { email, password }: { email: string; password: string } = API_USER,
+) {
   const res = await request.post("/api/v1/session", {
-    data: { email: API_USER.email, password: API_USER.password },
+    data: { email, password },
   });
   expect(res.status(), await res.text()).toBe(200);
   const headers = { Authorization: `Bearer ${(await res.json()).token}` };

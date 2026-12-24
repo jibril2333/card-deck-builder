@@ -2,7 +2,7 @@
  * The native API's error vocabulary.
  *
  * One code per situation the client has to handle DIFFERENTLY, which is why
- * there are eleven of them rather than the five HTTP statuses they map onto:
+ * there are twelve of them rather than the five HTTP statuses they map onto:
  * an expired session and a wrong password are both 401, but one sends the
  * reader back to the login form and the other keeps them there with their
  * email intact. The client switches on `code`, never on the status.
@@ -31,6 +31,8 @@ export type ApiErrorCode =
   | "REVISION_REQUIRED"
   | "DECK_LOCKED"
   | "RATE_LIMITED"
+  /** The card refresh is running already. */
+  | "REFRESH_IN_PROGRESS"
   | "SERVER_ERROR";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -44,6 +46,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   REVISION_REQUIRED: 428,
   DECK_LOCKED: 423,
   RATE_LIMITED: 429,
+  REFRESH_IN_PROGRESS: 409,
   SERVER_ERROR: 500,
 };
 

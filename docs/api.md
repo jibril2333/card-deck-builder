@@ -5,15 +5,21 @@ same decks as the website. The contract lives HERE, as
 `docs/api-v1.openapi.json`, and the client builds against a copy of it; two
 repositories editing one contract is how the two halves stop agreeing.
 
-The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/cards`,
-`/cards/filters`, `/cards/new`, `/cards/{id}`, `/cards/{id}/prices`
-(GET/PATCH), `/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`,
-`/decks` (GET/POST), `/decks/import` (POST), `/decks/missing`, `/decks/{id}`
-(GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
-`/decks/{id}/export`, `/decks/{id}/stats`, `/pools` (GET/POST),
-`/pools/{id}` (GET/PATCH/DELETE), `/pools/{id}/cards/{card_id}` (PUT),
-`/restrictions`. Everything except `/meta` and the login needs
-`Authorization: Bearer <token>`.
+The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/accounts` (POST),
+`/account`, `/account/password` (PUT), `/account/passkeys/{id}` (DELETE),
+`/account/export`, `/account/import` (POST), `/cards`, `/cards/filters`,
+`/cards/new`, `/cards/{id}`, `/cards/{id}/prices` (GET/PATCH),
+`/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`, `/decks`
+(GET/POST), `/decks/import` (POST), `/decks/order` (PUT), `/decks/missing`,
+`/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
+`/decks/{id}/export`, `/decks/{id}/stats`, `/decks/{id}/insights`,
+`/decks/{id}/swaps` (GET/POST), `/decks/{id}/swaps/{swap_id}`
+(PATCH/DELETE), `/pools` (GET/POST), `/pools/{id}` (GET/PATCH/DELETE),
+`/pools/{id}/cards/{card_id}` (PUT), `/restrictions`, `/rules`, and for
+administrators `/admin/refresh` (GET/POST), `/admin/schedule` (GET/PUT),
+`/admin/changes`, `/admin/changes/{run_at}`, `/admin/ntfy` (GET/PUT),
+`/admin/ntfy/test` (POST), `/admin/backup` (GET/PUT). Everything except
+`/meta`, the login and `/accounts` needs `Authorization: Bearer <token>`.
 
 A phone keeps the version of the app it was given. Add fields and endpoints
 freely; do not rename, remove or change the meaning of one that is out.
@@ -70,6 +76,10 @@ and returns 201 once, then 200 with the same deck for every retry; `POST
 /pools` does the same. A phone
 that loses the response cannot otherwise tell "created" from "not created",
 and both blind recoveries are wrong.
+
+`/admin/…` answers 403 to everyone `isAdminUser` does not name. The ntfy token
+and the R2 secret go in and never come out: a GET says whether one is saved and
+shows its ends, and a PUT without one keeps it.
 
 A count on the shelf (`/cards/{id}/collection`) and a pool's held count are
 set outright, not moved by a delta, so a retry changes nothing and neither

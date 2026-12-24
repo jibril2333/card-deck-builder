@@ -1,6 +1,7 @@
 import { getCurrentUser } from "./session";
 import { isAdminAccount } from "./repo";
 import { adminEmails } from "./admin-emails";
+import type { User } from "./types";
 
 /**
  * Whether the signed-in user may run privileged maintenance (right now: the
@@ -22,8 +23,12 @@ import { adminEmails } from "./admin-emails";
  */
 export async function isAdmin(): Promise<boolean> {
   const me = await getCurrentUser();
-  if (!me?.email) return false;
-  const allowed = adminEmails();
-  if (allowed.includes(me.email.toLowerCase())) return true;
-  return isAdminAccount(me.id);
+  return me !== null && isAdminUser(me);
+}
+
+export function isAdminUser(user: User): boolean {
+  if (!user.email) return false;
+  return (
+    adminEmails().includes(user.email.toLowerCase()) || isAdminAccount(user.id)
+  );
 }

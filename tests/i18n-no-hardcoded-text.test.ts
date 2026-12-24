@@ -27,12 +27,12 @@ const ALLOWED: Record<string, string> = {
 
   // Patterns matched against the cards' own text. Translating these would
   // stop them matching anything.
+  "src/lib/cards/effect-runs.ts": "matches a limiter phrase in card text",
   "src/lib/cards/effect-vocab.ts": "vocabulary matched in card text",
   "src/lib/jogress.ts": "parses the Japanese ジョグレス condition",
   "src/lib/kana.ts": "kana ranges",
   "src/lib/keyword-derive.ts": "matches keyword spellings in card text",
   "src/lib/search-terms.ts": "CJK range for splitting search terms",
-  "src/components/effect-text.tsx": "matches a timing phrase in card text",
   "src/lib/scraper/cardrush.ts": "parses the shop's pages",
   "src/lib/scraper/digimon.ts": "parses the official Japanese card list",
   "src/lib/scraper/digimon-cn.ts": "parses the official Chinese feed",
