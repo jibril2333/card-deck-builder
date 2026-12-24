@@ -7,11 +7,18 @@
  * already built — and a refresh that FAILED, because a silent failure means
  * the data quietly stops being current and nothing says so.
  *
+ * The third is a price: a card you are still short of got cheaper, which is
+ * only worth knowing while it lasts (lib/price-watch decides what counts).
+ *
  * A run that changed nothing sends nothing. That's most weeks, and a weekly
  * "no news" notification is how people learn to swipe the channel away.
  */
 
+import admin from "./i18n/sections/admin";
 import { ntfyReady, type NtfyConfig } from "./ntfy-config";
+import { formatPrice } from "./price-format";
+import type { PriceDrop } from "./price-watch";
+import type { RefreshFailure, RefreshOutcome } from "./refresh-result";
 
 /** The JSON summary `diff-refresh.ts` prints on its last stdout line. */
 export type RefreshSummary = {
@@ -33,23 +40,36 @@ export type Notification = {
   /** ntfy priority: 1 min … 5 max. */
   priority: number;
   tags: string[];
+  /** What a tap opens. Empty = no link. */
   click: string;
 };
 
 const n = (v: number | undefined) => v ?? 0;
 
 /**
- * The notification for a successful run, or `null` when there's nothing to
- * say. Banlist moves lead — they're the only change here that can make a legal
- * deck illegal — and they raise the priority so the phone actually rings.
+ * The notification for a finished run, or `null` when there's nothing to say.
+ * Banlist moves lead — they're the only change here that can make a legal deck
+ * illegal — and they raise the priority so the phone actually rings.
+ *
+ * What failed goes into the same message, one line per source with its reason:
+ * the other sources were updated all the same, and a night has one result. Any
+ * failure is sent even when nothing changed, because silence there is the
+ * actual problem.
  */
 export function buildRefreshNotification(
   summary: RefreshSummary,
-  opts: { cardsBefore?: number; cardsAfter?: number; adminUrl: string },
+  opts: {
+    outcome: RefreshOutcome;
+    failures: RefreshFailure[];
+    cardsBefore?: number;
+    cardsAfter?: number;
+    siteUrl: string;
+  },
 ): Notification | null {
+  const { outcome, failures } = opts;
   const banlist = n(summary.restrictions) + n(summary.pairs);
   const total = n(summary.total);
-  if (total === 0) return null;
+  if (total === 0 && failures.length === 0) return null;
 
   const bits: string[] = [];
   const add = (label: string, v: number | undefined) => {
@@ -68,7 +88,7 @@ export function buildRefreshNotification(
     .map(([lang, v]) => `${lang} ${v}`);
   if (art.length) bits.push(`新卡图 ${art.join("/")}`);
 
-  const lines = [bits.join(" · ")];
+  const lines = bits.length ? [bits.join(" · ")] : [];
   if (
     opts.cardsBefore !== undefined &&
     opts.cardsAfter !== undefined &&
@@ -81,31 +101,56 @@ export function buildRefreshNotification(
     // that can cost you a deck.
     lines.push("禁限表有变动 —— 受影响的卡组会在卡组页上标出来");
   }
+  for (const f of failures) {
+    lines.push(`失败:${admin.zh.scriptLabel[f.script] ?? f.script}(${f.reason})`);
+  }
+
+  const title = [outcome === "failed" ? "卡表更新失败" : "卡表更新"];
+  if (banlist > 0) title.push(`禁限变动 ${banlist}`);
+  if (outcome === "partial") title.push(`失败 ${failures.length} 项`);
 
   return {
-    title: banlist > 0 ? `卡表更新 · 禁限变动 ${banlist}` : "卡表更新",
+    title: title.join(" · "),
     body: lines.join("\n"),
-    priority: banlist > 0 ? 4 : 3,
-    tags: banlist > 0 ? ["rotating_light", "card_index"] : ["card_index"],
-    click: opts.adminUrl,
+    priority: outcome === "failed" ? 5 : banlist > 0 || outcome === "partial" ? 4 : 3,
+    tags: [
+      ...(failures.length ? ["warning"] : []),
+      ...(banlist > 0 ? ["rotating_light"] : []),
+      ...(outcome === "failed" ? [] : ["card_index"]),
+    ],
+    click:
+      n(summary.cardsAdded) > 0
+        ? newCardsLink(opts.siteUrl)
+        : adminLink(opts.siteUrl),
   };
 }
 
-/**
- * The notification for a failed run. Always sent — this is the case where
- * silence is the actual problem.
- */
-export function buildFailureNotification(
-  stage: string,
-  exitCode: number,
-  opts: { adminUrl: string },
-): Notification {
+/** Past this the list is longer than a phone shows without opening it. */
+const MAX_DROPS = 8;
+
+/** One push for the whole run, biggest saving first; null when there is none. */
+export function buildPriceDropNotification(
+  drops: PriceDrop[],
+  opts: { siteUrl: string },
+): Notification | null {
+  if (drops.length === 0) return null;
+  const lines = drops
+    .slice(0, MAX_DROPS)
+    .map(
+      (d) =>
+        `${d.code} ${d.name} ${formatPrice(d.from)} → ${formatPrice(d.to)} · ${d.shop}`,
+    );
+  if (drops.length > MAX_DROPS) lines.push(`另有 ${drops.length - MAX_DROPS} 种`);
   return {
-    title: "卡表更新失败",
-    body: `${stage} 失败(exit ${exitCode})。线上库没有被改动,数据还是上一次的。`,
-    priority: 5,
-    tags: ["warning"],
-    click: opts.adminUrl,
+    title: `缺卡降价 ${drops.length} 种`,
+    body: lines.join("\n"),
+    priority: 3,
+    tags: ["chart_with_downwards_trend"],
+    click:
+      opts.siteUrl &&
+      (drops.length === 1
+        ? `${opts.siteUrl}/digimon/card/${encodeURIComponent(drops[0].code)}`
+        : `${opts.siteUrl}/digimon/decks`),
   };
 }
 
@@ -138,7 +183,7 @@ export async function sendNtfy(
         message: note.body,
         priority: note.priority,
         tags: note.tags,
-        click: note.click,
+        click: note.click || undefined,
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -155,6 +200,16 @@ export async function sendNtfy(
     };
   }
   return { ok: true };
+}
+
+/** The page a push about new cards opens; no link without an address. */
+function newCardsLink(siteUrl: string): string {
+  return siteUrl && `${siteUrl}/digimon/new`;
+}
+
+/** The page a push about the refresh itself opens; no link without an address. */
+export function adminLink(siteUrl: string | undefined): string {
+  return siteUrl ? `${siteUrl}/digimon/admin` : "";
 }
 
 /** The "does this work" push behind the admin panel's test button. */

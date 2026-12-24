@@ -108,6 +108,15 @@ describe("diff-refresh", () => {
     expect(rows()[0]).toMatchObject({ kind: "card_added", code: "BT1-003", after: "Piyomon" });
   });
 
+  it("writes one run's rows once, however often it is resumed", () => {
+    edit(`INSERT INTO cards (id, code, name, card_type) VALUES ('c','BT1-003','Piyomon','Digimon')`);
+    run("2026-01-01T00:00:00Z");
+    expect(run("2026-01-01T00:00:00Z").cardsAdded).toBe(1);
+    expect(rows()).toHaveLength(1);
+    run("2026-01-02T00:00:00Z");
+    expect(rows()).toHaveLength(2);
+  });
+
   it("catches a card disappearing, which should never happen", () => {
     // sync-cards never deletes — reporting it is the point.
     edit(`DELETE FROM cards WHERE code='BT1-002'`);

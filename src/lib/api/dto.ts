@@ -28,10 +28,10 @@ import {
   FIELD_SOURCE,
   visibleFields,
 } from "@/lib/cards/digimon-fields";
-import { FIELD_LABELS } from "@/lib/cards/field-labels";
 import type { DigimonCard } from "@/lib/db/digimon";
 import { deckRevision } from "@/lib/deck-revision";
 import * as digimon from "@/lib/db/digimon";
+import { MESSAGES } from "@/lib/i18n/messages";
 
 export type CardSummary = {
   id: string;
@@ -188,9 +188,11 @@ export function cardDetail(card: DigimonCard, langs: LangPair): CardDetail {
   summary.name = view.name;
   summary.display_type = view.card_type;
 
+  // The words the card page prints, in the language the text was asked for.
+  const labels = MESSAGES[langs.lang].card.fields;
   const fields = visibleFields(view).map((key) => ({
     key,
-    label: FIELD_LABELS[key],
+    label: labels[key],
     // Everything crosses the wire as a string: `dp` is a number, `link_dp` is
     // a number the site prints with a sign, and a client that has to switch
     // on the type of `value` to render a row has been given a worse job than

@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GAMES, type GameId } from "@/lib/games";
+import { type GameId } from "@/lib/games";
 import { cn } from "@/lib/utils";
+import { SiteBrand } from "@/components/site-brand";
 import { UserMenu } from "@/components/user-menu";
 import { CardLangSwitcher } from "@/components/card-lang-switcher";
-import type { CardLang } from "@/lib/card-lang";
+import { useI18n } from "@/lib/i18n/client";
 import { BuildStamp } from "@/components/build-stamp";
 import type { BuildInfo } from "@/lib/build-info";
 
@@ -18,25 +19,25 @@ type NavId =
   | "restrictions"
   | "memory"
   | "about"
-  | "settings";
+  | "settings"
+  | "new";
 
-const NAV: { id: NavId; label: string; icon: string; sub: string }[] = [
-  { id: "search", label: "卡牌检索", icon: "🔍", sub: "Cards" },
-  { id: "decks", label: "我的卡组", icon: "🗂️", sub: "Decks" },
-  { id: "collection", label: "已收集", icon: "📦", sub: "Collection" },
-  { id: "restrictions", label: "禁制限卡", icon: "🚫", sub: "Banlist" },
-  { id: "memory", label: "内存条", icon: "🎚️", sub: "Memory" },
-  { id: "about", label: "游戏知识", icon: "📖", sub: "About" },
+/** Order is the sidebar's; the words come from the dictionary. */
+const NAV: { id: NavId; icon: string }[] = [
+  { id: "search", icon: "🔍" },
+  { id: "decks", icon: "🗂️" },
+  { id: "collection", icon: "📦" },
+  { id: "restrictions", icon: "🚫" },
+  { id: "memory", icon: "🎚️" },
+  { id: "about", icon: "📖" },
 ];
 
 // Everyone signed in has settings (passkeys, their own data); admins see the
 // card-data panels on the same page. The gate is inside the page, not here.
-const SETTINGS_NAV = {
-  id: "settings" as const,
-  label: "设置",
-  icon: "⚙️",
-  sub: "Settings",
-};
+const SETTINGS_NAV = { id: "settings" as const, icon: "⚙️" };
+
+// Last, so that nothing above it moved when it was added.
+const NEW_NAV = { id: "new" as const, icon: "🆕" };
 
 function hrefFor(id: NavId, game: string): string {
   return id === "search" ? `/${game}` : `/${game}/${id}`;
@@ -55,6 +56,7 @@ function activeFor(pathname: string, game: string): NavId {
   if (pathname.startsWith(`${base}/memory`)) return "memory";
   if (pathname.startsWith(`${base}/about`)) return "about";
   if (pathname.startsWith(`${base}/settings`)) return "settings";
+  if (pathname.startsWith(`${base}/new`)) return "new";
   return "search"; // /[game], /[game]/card/... and fallbacks
 }
 
@@ -74,53 +76,24 @@ function activeFor(pathname: string, game: string): NavId {
 export function SidebarBody({
   game,
   loggedIn,
-  cardLang,
   user,
   build,
 }: {
   game: GameId;
   loggedIn: boolean;
-  cardLang: CardLang;
   user: React.ComponentProps<typeof UserMenu>["user"] | null;
   build: BuildInfo;
 }) {
+  const { m } = useI18n();
   const pathname = usePathname() ?? `/${game}`;
   const active = activeFor(pathname, game);
   const [open, setOpen] = useState(false);
 
   // Collection is the current user's own — hide it for anon.
   const base = NAV.filter((n) => loggedIn || n.id !== "collection");
-  const items = loggedIn ? [...base, SETTINGS_NAV] : base;
-
-  /** In the rail there is no room for the name — the dot is the mark. */
-  const railBrand = (
-    <Link
-      href="/"
-      className="flex items-center gap-2 min-w-0 justify-center lg:justify-start"
-    >
-      <span
-        aria-hidden
-        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ background: GAMES[game].accent }}
-      />
-      <span className="hidden lg:inline font-semibold tracking-tight truncate">
-        DCG Deck Builder
-      </span>
-    </Link>
-  );
-
-  const brand = (
-    <Link href="/" className="flex items-center gap-2 min-w-0">
-      <span
-        aria-hidden
-        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ background: GAMES[game].accent }}
-      />
-      <span className="font-semibold tracking-tight truncate">
-        DCG Deck Builder
-      </span>
-    </Link>
-  );
+  const items = loggedIn
+    ? [...base, SETTINGS_NAV, NEW_NAV]
+    : [...base, NEW_NAV];
 
   /**
    * The nav, in two forms.
@@ -132,14 +105,19 @@ export function SidebarBody({
    * from "in the drawer".
    */
   const navList = (rail: boolean) => (
-    <nav className="flex flex-col gap-0.5">
+    <nav
+      className={cn(
+        "flex flex-col gap-0.5",
+        !rail && "sideways:grid sideways:grid-cols-2",
+      )}
+    >
       <div
         className={cn(
           "px-2 pb-1 text-[10px] uppercase tracking-wider text-[var(--color-muted-fg)]",
-          rail && "hidden lg:block",
+          rail ? "hidden lg:block" : "sideways:hidden",
         )}
       >
-        选单
+        {m.nav.menu}
       </div>
       {items.map((n) => {
         const isActive = n.id === active;
@@ -151,7 +129,7 @@ export function SidebarBody({
             aria-current={isActive ? "page" : undefined}
             // Only useful in the rail, and that branch always has a pointer —
             // a tooltip is a thing that can actually be reached there.
-            title={rail ? n.label : undefined}
+            title={rail ? m.nav[n.id] : undefined}
             className={cn(
               "flex items-center gap-2.5 h-10 rounded-lg text-sm transition-colors",
               rail
@@ -168,7 +146,7 @@ export function SidebarBody({
             >
               {n.icon}
             </span>
-            <span className={rail ? "hidden lg:inline" : ""}>{n.label}</span>
+            <span className={rail ? "hidden lg:inline" : ""}>{m.nav[n.id]}</span>
           </Link>
         );
       })}
@@ -177,8 +155,8 @@ export function SidebarBody({
 
   /** The drawer's footer: always the full-width version. */
   const footer = (
-    <div className="flex flex-col gap-2">
-      <CardLangSwitcher current={cardLang} />
+    <div className="flex flex-col gap-2 sideways:flex-row sideways:items-center">
+      <CardLangSwitcher />
       {user ? (
         <UserMenu user={user} />
       ) : (
@@ -187,7 +165,7 @@ export function SidebarBody({
           onClick={() => setOpen(false)}
           className="text-sm text-[var(--color-muted-fg)] hover:text-[var(--color-fg)] border border-[var(--color-border)] rounded-lg px-3 h-9 flex items-center gap-2"
         >
-          <span aria-hidden>👤</span> 登录
+          <span aria-hidden>👤</span> {m.nav.login}
         </Link>
       )}
       <BuildStamp info={build} />
@@ -202,20 +180,17 @@ export function SidebarBody({
    */
   const railFooter = (
     <div className="flex flex-col gap-2">
-      <CardLangSwitcher
-        current={cardLang}
-        className="flex-col lg:flex-row items-stretch lg:items-center"
-      />
+      <CardLangSwitcher className="flex-col lg:flex-row items-stretch lg:items-center" />
       {user ? (
         <UserMenu user={user} compact />
       ) : (
         <Link
           href="/login"
-          title="登录"
+          title={m.nav.login}
           className="text-sm text-[var(--color-muted-fg)] hover:text-[var(--color-fg)] border border-[var(--color-border)] rounded-lg h-9 flex items-center justify-center lg:justify-start gap-2 lg:px-3"
         >
           <span aria-hidden>👤</span>
-          <span className="hidden lg:inline">登录</span>
+          <span className="hidden lg:inline">{m.nav.login}</span>
         </Link>
       )}
       <div className="hidden lg:block">
@@ -234,7 +209,7 @@ export function SidebarBody({
           variant is emitted after `lg:` — the column would stay 56px wide
           forever. */}
       <aside className="hidden desktop:flex desktop:flex-col w-14 lg:w-60 desktop:shrink-0 desktop:h-screen desktop:sticky desktop:top-0 border-r border-[var(--color-border)] bg-[var(--color-card)] px-2 lg:px-3 py-4 gap-4">
-        <div className="px-1">{railBrand}</div>
+        <div className="px-1"><SiteBrand rail /></div>
         {/* min-h-0 so this actually shrinks-and-scrolls in a short window
             rather than overflowing the column and hiding the footer. */}
         <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
@@ -248,14 +223,18 @@ export function SidebarBody({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            aria-label="打开菜单"
+            aria-label={m.nav.openMenu}
             className="w-9 h-9 rounded-md border border-[var(--color-border)] flex items-center justify-center text-lg cursor-pointer"
           >
             ☰
           </button>
-          {brand}
-          <div className="ml-auto flex items-center gap-2">
-            <CardLangSwitcher current={cardLang} />
+          {/* `topbar-rest` gives way to the search bar on a phone held
+              sideways (globals.css). The drawer has both of these too. */}
+          <div className="topbar-rest min-w-0">
+            <SiteBrand />
+          </div>
+          <div className="topbar-rest ml-auto flex items-center gap-2">
+            <CardLangSwitcher />
           </div>
         </div>
       </div>
@@ -270,14 +249,18 @@ export function SidebarBody({
               pinned at the top, ONLY the nav scrolls, footer pinned at the
               bottom. Scrolling the whole drawer instead pushes the last nav
               item and the footer past the fold on short viewports (a phone in
-              landscape is ~375px tall — the 6th item landed at y=349). */}
-          <div className="relative w-64 max-w-[80%] h-full bg-[var(--color-card)] border-r border-[var(--color-border)] px-3 py-4 flex flex-col gap-4">
+              landscape is ~375px tall — the 6th item landed at y=349).
+
+              On a phone held sideways one column shows four of the eight
+              entries and gives no sign of the rest, so there the drawer is
+              wider: two columns, with the footer on one line. */}
+          <div className="relative w-64 sideways:w-[28rem] max-w-[80%] h-full bg-[var(--color-card)] border-r border-[var(--color-border)] px-3 py-4 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              {brand}
+              <SiteBrand />
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="关闭"
+                aria-label={m.nav.close}
                 className="w-8 h-8 rounded-md hover:bg-[var(--color-muted)] cursor-pointer text-lg"
               >
                 ×

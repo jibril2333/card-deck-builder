@@ -13,6 +13,7 @@
 import type Database from "better-sqlite3";
 import { CARD_TRANSLATIONS_DDL } from "./translations-ddl";
 import { CARD_RULINGS_DDL } from "./rulings-ddl";
+import { ensurePriceHistory } from "./price-history";
 
 type Migration = {
   id: number; // monotonically increasing; equals the resulting user_version
@@ -1324,6 +1325,11 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    id: 43,
+    name: "price_history table",
+    up: ensurePriceHistory,
+  },
 ];
 
 export const TARGET_SCHEMA_VERSION = MIGRATIONS.reduce(
@@ -1348,7 +1354,7 @@ export function runMigrations(db: Database.Database): void {
       db.exec(`PRAGMA user_version = ${m.id}`);
     });
     try {
-      tx();
+      tx.immediate();
       console.log(`[db] migration ${m.id} applied: ${m.name}`);
     } catch (err) {
       console.error(`[db] migration ${m.id} (${m.name}) failed:`, err);

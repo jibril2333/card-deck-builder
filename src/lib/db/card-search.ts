@@ -82,19 +82,31 @@ export type DigimonFilters = {
  * "BT13-089" splits into "BT" / 13 / 89. rtrim/ltrim take a character SET, not
  * a prefix, which is what separates the letters from the set number without a
  * regex; CAST stops at the first non-digit, which also handles a `_P1` suffix.
- * A code with no "-" (none today) falls through to the plain string at the end.
+ * A code with no "-" (TOKEN) falls through to the plain string at the end.
+ *
+ * A token's number is not one — CAST('TOKEN' AS INTEGER) is 0 — so without
+ * `tokensLast` it comes out ahead of the pack's -001.
  */
 export function codeNatural(col: string, dir: "ASC" | "DESC" = "ASC"): string {
   const head = `substr(${col}, 1, instr(${col}, '-') - 1)`;
   return [
-    // The two TOKEN rows carry no "-" at all; keep them out of the way in
-    // both directions rather than letting an empty head float them to the top.
+    // A code with no "-" has an empty head, which would float it to the top;
+    // keep it at the end in both directions.
     `CASE WHEN instr(${col}, '-') = 0 THEN 1 ELSE 0 END`,
     `rtrim(${head}, '0123456789') ${dir}`,
     `CAST(ltrim(${head}, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') AS INTEGER) ${dir}`,
     `CAST(substr(${col}, instr(${col}, '-') + 1) AS INTEGER) ${dir}`,
     `${col} ${dir}`,
   ].join(", ");
+}
+
+/**
+ * Tokens (BT27-TOKEN, ST22-TOKEN01, plain TOKEN) after every real card, whatever the sort
+ * and whichever its direction. They are put into play by an effect and cannot
+ * go in a deck, and one of them was the first thing the card browser showed.
+ */
+function tokensLast(col: string): string {
+  return `CASE WHEN ${col} LIKE '%TOKEN%' THEN 1 ELSE 0 END,`;
 }
 
 /**
@@ -332,7 +344,9 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
       WHEN ${codeHasAll} THEN 3
       ELSE 4
     END,`;
-  const rank = terms.length && filters.q_mode === "name" ? relevanceSql : "";
+  const rank =
+    (terms.length && filters.q_mode === "name" ? relevanceSql : "") +
+    tokensLast("cards.code");
   // `code` isn't a column here but four expressions — see codeNatural. Every
   // other sort still falls back to it, so two cards with the same level (or
   // the same cost, or no DP at all) come out in pack order rather than in
@@ -373,7 +387,7 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
   // Same relevance rank as above, qualified for the CTE — otherwise ticking
   // "异画各版本单独显示" would silently lose the ordering.
   const rankQualified =
-    terms.length && filters.q_mode === "name"
+    (terms.length && filters.q_mode === "name"
       ? `
       CASE
         WHEN base.name = @q_exact COLLATE NOCASE THEN 0
@@ -382,7 +396,7 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
         WHEN ${terms.map((_, i) => `base.code LIKE @q${i}`).join(" AND ")} THEN 3
         ELSE 4
       END,`
-      : "";
+      : "") + tokensLast("base.code");
   const orderQualified =
     filters.sort_field === "code"
       ? `ORDER BY ${rankQualified} ${codeNatural("base.code", sortDir)}, ci.variant`

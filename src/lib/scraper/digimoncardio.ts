@@ -7,6 +7,8 @@
  * subtly different rows for the same card.
  */
 
+import { fetchWithRetry } from "./fetch-retry";
+
 const DIGIMONCARDIO_API = "https://digimoncard.io/api-public/search";
 const DIGIMONCARDIO_IMG_BASE = "https://images.digimoncard.io/images/cards";
 const UA = "card-deck-builder/0.1 (digimoncardio)";
@@ -27,6 +29,9 @@ export type ApiCard = {
   digi_type2: string | null;
   digi_type3: string | null;
   digi_type4: string | null;
+  /** Added upstream in 2026-09; nine EX12 cards carry a fifth trait. Optional
+   *  because rows captured before then have no such key at all. */
+  digi_type5?: string | null;
   form: string | null;
   dp: number | null;
   attribute: string | null;
@@ -42,22 +47,38 @@ export type ApiCard = {
 };
 
 /**
- * Fetch from the API. `query` is the fuzzy `n=` search; an EMPTY query returns
- * the ENTIRE catalogue (~9.7k rows) in one response — there is no result cap
- * and no pagination, which is what makes whole-catalogue diffing practical.
+ * The query that returns the whole catalogue.
  *
- * Rows are NOT unique by id: every alternate printing of a card comes back as
- * its own row with identical field values, so de-duplicating by id (or letting
- * the upsert collapse them) is safe and order-independent.
+ * Until 2026-09-11 that was an EMPTY `n=`; the API now answers it with 422
+ * "The n field must have a value", and five nightly refreshes failed at their
+ * first stage before anyone read why. `n` is matched against the card id as
+ * well as the name, and every id contains a hyphen, so `-` selects every row:
+ * measured the day the change landed, it returned 5085 rows covering all 4397
+ * modern codes the database already held, with none missing.
+ *
+ * `%` and `_` return the same rows, but only because the API passes them
+ * through to a SQL LIKE unescaped — a bug on their side that could be fixed
+ * at any time. A hyphen in every card id is a property of the data.
+ */
+const FULL_CATALOGUE_QUERY = "-";
+
+/**
+ * Fetch from the API. `query` is the fuzzy `n=` search, matched against name
+ * and id; omitted or blank, it asks for the entire catalogue in one response —
+ * there is no result cap and no pagination, which is what makes
+ * whole-catalogue diffing practical.
+ *
+ * Rows used to repeat per alternate printing with identical values; since
+ * the 2026-09 change they come back one per id. De-duplicating by id stays
+ * in the callers either way — it is safe and order-independent.
  */
 export async function fetchCatalogue(query = ""): Promise<ApiCard[]> {
-  const res = await fetch(
-    `${DIGIMONCARDIO_API}?n=${encodeURIComponent(query)}`,
-    {
-      headers: { "user-agent": UA },
-      redirect: "follow",
-    },
-  );
+  // A blank `n` is a 422 now, not "everything" — never send one.
+  const n = query.trim() || FULL_CATALOGUE_QUERY;
+  const res = await fetchWithRetry(`${DIGIMONCARDIO_API}?n=${encodeURIComponent(n)}`, {
+    headers: { "user-agent": UA },
+    redirect: "follow",
+  });
   if (!res.ok) throw new Error(`digimoncard.io HTTP ${res.status}`);
   const rows = (await res.json()) as ApiCard[];
   if (!Array.isArray(rows))
@@ -153,9 +174,18 @@ function usableText(s: string | null | undefined): string {
 /** Map one API row onto our `cards` columns. */
 export function toCardRow(c: ApiCard): CardRow {
   const type = c.type ?? "";
-  // The API's `source_effect` is the second effect block, which means the
-  // INHERITED effect on Digimon-ish cards but the SECURITY effect on
-  // Option/Tamer cards — route it to the right column by card type.
+  // The API's `source_effect` is the second effect block: a security effect
+  // or an inherited effect, unlabelled. It used to be routed by card type —
+  // security on Options and Tamers, inherited on everything else — which is
+  // wrong exactly where it matters: 34 Tamers (BT12-088 …) and 4 Options
+  // carry an inherited effect, and Digimon such as AD1-017 carry a security
+  // effect. Each came out in the other slot, and the official sites, which
+  // leave the other slot empty, could never take it back out.
+  //
+  // The block names itself instead. A security effect is printed with the
+  // [Security] timing, and an inherited effect never opens with it: across
+  // the official text in production every security effect starts with it and
+  // no inherited effect does (2026-12-18).
   //
   // Dual (デジモン/オプション) is a third case: the second block is the whole
   // OPTION HALF of the card, not an inherited effect. It reads as one too
@@ -165,7 +195,6 @@ export function toCardRow(c: ApiCard): CardRow {
   // the closest true home; the official sites, which DO split the face out
   // properly, overwrite it with better text once they publish the set.
   const secondBlock = usableText(c.source_effect);
-  const isOptionOrTamer = type === "Option" || type === "Tamer";
   const isDual = type === "Dual";
   // Link cards hit the same wall from the other side: the second block is what
   // the card does while PLUGGED INTO another Digimon, which is a different
@@ -196,6 +225,7 @@ export function toCardRow(c: ApiCard): CardRow {
   // A labelled second block goes where its label says; only an UNlabelled one
   // falls through to being routed by card type.
   const unlabelledSecond = leakedSecond.slot ? "" : secondBlock;
+  const secondIsSecurity = /^\[Security\]/i.test(unlabelledSecond.trim());
   // "[Digivolve] Lv.X w/[…]: Cost N" lives in alt_effect (xros_req mirrors it).
   // It has also been seen carrying a Link condition appended after the
   // digivolve line, which then rendered as part of 进化条件 — a Link condition
@@ -241,19 +271,24 @@ export function toCardRow(c: ApiCard): CardRow {
     attribute: c.attribute ?? "",
     form: c.form ?? "",
     stage: c.stage ?? "",
-    digi_types: [c.digi_type, c.digi_type2, c.digi_type3, c.digi_type4]
+    digi_types: [
+      c.digi_type,
+      c.digi_type2,
+      c.digi_type3,
+      c.digi_type4,
+      c.digi_type5,
+    ]
       .filter((t) => t && t.trim())
       .join(" / "),
     evolution_cost: evoCost,
     evolution_requirements: evoLine,
     main_effect: mainText,
     security_effect:
-      bySlot.security || (isOptionOrTamer ? unlabelledSecond : ""),
+      bySlot.security ||
+      (secondIsSecurity && !isDual && !isLink && !isOverflow ? unlabelledSecond : ""),
     inherited_effect:
       bySlot.inherited ||
-      (isOptionOrTamer || isDual || isLink || isOverflow
-        ? ""
-        : unlabelledSecond),
+      (secondIsSecurity || isDual || isLink || isOverflow ? "" : unlabelledSecond),
     special_rule: isOverflow ? secondBlock : "",
     dual_effect: isDual ? secondBlock : "",
     link_requirement: isLink ? linkLines[0].trim() : linkFromEvo,

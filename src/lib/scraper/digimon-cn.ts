@@ -140,6 +140,37 @@ export function splitCnLink(inherited: string | null): {
   };
 }
 
+/**
+ * Split the Overflow rule out of the CN inherited-effect field.
+ *
+ * Fourth variation on the theme. An ACE card's Overflow rule is printed in its
+ * own box under the name, and the official sites give it its own block
+ * ([特別ルール] / [Special Rule]); the CN feed appends it to
+ * `envolutionEffect`. All 81 ACE cards the feed carries (2026-12-22) showed
+ * Overflow as their 进化元效果 — and, beside it, the same rule in English under
+ * 特别规则, because the Chinese row had none.
+ *
+ * The line names itself (《溢出<-4>》, ≪溢出《-3》≫, …) and may sit before or
+ * after a real inherited effect (LM-025, BT19-011), so it is taken out from
+ * wherever it is and the rest is left as it was.
+ */
+const CN_OVERFLOW_RE = /^[《≪＜<〈]\s*溢出/;
+
+export function splitCnOverflow(inherited: string | null): {
+  inherited: string | null;
+  specialRule: string | null;
+} {
+  if (!inherited) return { inherited: null, specialRule: null };
+  const lines = inherited.split("\n");
+  const rule = lines.filter((l) => CN_OVERFLOW_RE.test(l.trim()));
+  if (rule.length === 0) return { inherited, specialRule: null };
+  return {
+    inherited:
+      lines.filter((l) => !CN_OVERFLOW_RE.test(l.trim())).join("\n").trim() || null,
+    specialRule: rule.map((l) => l.trim()).join("\n"),
+  };
+}
+
 export function splitCnDual(inherited: string | null): {
   inherited: string | null;
   dualName: string | null;

@@ -97,7 +97,7 @@ export function writeDeck(opts: {
     }
 
     return opts.apply({ deckId, meId, deck });
-  })();
+  }).immediate();
 
   const after = deckDetail(deckId, meId, langs, adjustments);
   if (!after) throw notFound("卡组不存在。");

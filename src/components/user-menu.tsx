@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTransition } from "react";
 import { logoutAction } from "@/lib/auth/actions";
 import type { User } from "@/lib/auth/types";
+import { useI18n } from "@/lib/i18n/client";
 
 /**
  * Top-nav user avatar + dropdown. Shows the display name; clicking opens a
@@ -21,6 +22,7 @@ export function UserMenu({
   user: User;
   compact?: boolean;
 }) {
+  const { m } = useI18n();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -51,7 +53,7 @@ export function UserMenu({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label="账号菜单"
+        aria-label={m.nav.accountMenu}
         aria-expanded={open}
         className="h-8 px-2 rounded-md hover:bg-[var(--color-muted)] flex items-center gap-2 text-sm cursor-pointer"
       >
@@ -74,7 +76,7 @@ export function UserMenu({
         // button" is below the viewport: it used to render 128px tall starting
         // 12px from the bottom edge, i.e. 116px of it off-screen.
         <div
-          className={`absolute bottom-full mb-1 w-56 ${compact ? "left-0 lg:left-auto lg:right-0" : "right-0"} rounded-md border border-[var(--color-border)] bg-[var(--color-card)] shadow-lg overflow-hidden z-50`}
+          className={`absolute bottom-full mb-1 w-56 ${compact ? "left-0 lg:left-auto lg:right-0" : "right-0 sideways:left-0 sideways:right-auto"} rounded-md border border-[var(--color-border)] bg-[var(--color-card)] shadow-lg overflow-hidden z-50`}
         >
           <div className="px-3 py-2 border-b border-[var(--color-border)]">
             <div className="text-sm font-medium truncate">
@@ -97,7 +99,7 @@ export function UserMenu({
               disabled={pending}
               className="w-full px-3 py-2 text-left text-sm hover:bg-[var(--color-muted)] cursor-pointer disabled:cursor-wait"
             >
-              {pending ? "登出中…" : "登出"}
+              {pending ? m.nav.loggingOut : m.nav.logout}
             </button>
           </form>
         </div>

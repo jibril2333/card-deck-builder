@@ -20,7 +20,7 @@
  * start depending on the app being "logged in" the way the site is.
  */
 
-import { findSession, findUserById } from "@/lib/auth/repo";
+import { findSession, findUserById, renewSession } from "@/lib/auth/repo";
 import type { User } from "@/lib/auth/types";
 import { unauthenticated } from "./errors";
 
@@ -46,6 +46,12 @@ export async function requireCaller(req: Request): Promise<Caller> {
   if (!token) throw unauthenticated("请先登录。");
   const session = findSession(token);
   if (!session) throw unauthenticated();
+  try {
+    renewSession(session);
+  } catch (e) {
+    // As in getCurrentUser(): the session is good either way.
+    console.error("[auth] could not renew the session:", e);
+  }
   const user = await findUserById(session.user_id);
   if (!user) throw unauthenticated();
   return { user, token };

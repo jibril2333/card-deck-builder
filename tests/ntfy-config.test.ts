@@ -18,6 +18,8 @@ describe("parseNtfyConfig", () => {
       url: "https://ntfy.example.com",
       topic: "dcg",
       token: "tk_abc",
+      priceDrops: true,
+      priceDropMin: 20,
     });
   });
 
@@ -61,12 +63,49 @@ describe("parseNtfyConfig", () => {
   });
 });
 
+describe("priceDrops", () => {
+  it("is on for a file saved before the setting existed, and stays off", () => {
+    expect(parseNtfyConfig({ url: "https://a.test" }).priceDrops).toBe(true);
+    expect(parseNtfyConfig({ priceDrops: false }).priceDrops).toBe(false);
+  });
+});
+
+describe("priceDropMin", () => {
+  it("is whole yen, and the default for anything else", () => {
+    const min = (v?: unknown) => parseNtfyConfig({ priceDropMin: v }).priceDropMin;
+    expect(min(100)).toBe(100);
+    // The form sends what is in the box.
+    expect(min("35")).toBe(35);
+    expect(min(12.4)).toBe(12);
+    for (const v of [undefined, "", "abc", 0, -5, null]) expect(min(v)).toBe(20);
+  });
+});
+
+describe("siteUrl", () => {
+  const siteUrl = (v?: unknown) => parseNtfyConfig({ siteUrl: v }).siteUrl;
+
+  it("tells never set from cleared", () => {
+    expect(siteUrl()).toBeUndefined();
+    expect(siteUrl("  ")).toBe("");
+  });
+
+  it("keeps the address and drops the page it was copied from", () => {
+    expect(siteUrl("https://deck.example.com/digimon/settings?a=1")).toBe(
+      "https://deck.example.com",
+    );
+    expect(siteUrl("deck.example.com")).toBe("https://deck.example.com");
+    expect(siteUrl("http://192.0.2.1:3001/")).toBe("http://192.0.2.1:3001");
+  });
+});
+
 describe("ntfyReady", () => {
   const full = {
     enabled: true,
     url: "https://a.test",
     topic: "dcg",
     token: "tk_x",
+    priceDrops: true,
+    priceDropMin: 20,
   };
   it("needs all four", () => {
     expect(ntfyReady(full)).toBe(true);

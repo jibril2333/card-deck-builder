@@ -23,10 +23,8 @@ import Database from "better-sqlite3";
 import path from "node:path";
 import { reportProgress } from "../src/lib/refresh-progress";
 
-// Honour CDB_DATA_DIR so a long probe can run against a COPY of the DB while
-// the prod container keeps serving the real one (writing the bind-mounted DB
-// from the host while the container has it open corrupts its view — see
-// AGENTS.md).
+// CDB_DATA_DIR points a run at a copy of the database. Writing one a container
+// has open, from outside that container, can corrupt it (docs/deploy.md).
 const DATA_BASE =
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync");
 const DB_PATH = path.join(DATA_BASE, "digimon.db");

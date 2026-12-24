@@ -1,10 +1,11 @@
 # Running the app on the TrueNAS box.
 #
-# Differs from docker-compose.yml in one decisive way: it does NOT build. The
-# image comes from GHCR, built for linux/amd64 by .github/workflows/image.yml
-# on GitHub's runners. Nothing in this repo executes on the NAS — it pulls a
-# finished image, which is the whole reason this arrangement is safer than
-# putting a second self-hosted runner on the machine that holds your storage.
+# It does not build anything: the image comes from GHCR, built by
+# .github/workflows/image.yml on GitHub's runners, and nothing in this repo
+# executes on the NAS.
+#
+# This is a template. Once installed as a TrueNAS App, the App keeps its own
+# copy, and that is where a later change has to be made (docs/deploy.md).
 #
 # Usage on the NAS (TrueNAS SCALE ≥ 24.10 has Docker natively; in the UI this
 # goes in Apps → Discover → Custom App → "Install via YAML"):
@@ -17,16 +18,12 @@
 #   docker compose -f docker-compose.nas.yml up -d      # take a new build
 #
 # An empty data directory is fine: the entrypoint builds the database, and the
-# refresh daemon fills it with cards on the schedule. To not wait for that:
-#
-#   docker exec card-deck-builder \
-#     node /app/scripts-dist/refresh-daemon.js --once cards sets text art
+# refresh daemon starts filling it with cards at once.
 #
 # ⚠️ CDB_DATA_DIR MUST be a local ZFS dataset. Never an NFS/SMB share, and
 # never a path that lives on another machine: SQLite coordinates writers with
 # POSIX locks, and network filesystems do not implement them faithfully. That
-# is the same class of bug as the macOS bind-mount corruption recorded in
-# AGENTS.md, except a network share loses the argument outright.
+# corrupts the databases (docs/deploy.md).
 services:
   app:
     image: ghcr.io/jibril2333/card-deck-builder:latest
@@ -48,14 +45,13 @@ services:
     # server, and PID 1 (the server) does not reap the children they leave.
     init: true
     environment:
-      # The refresh schedule is arithmetic in LOCAL time, and a container's
-      # local time is UTC unless this is set — "04:30" in the settings page
-      # would then be 13:30 here. Node reads TZ directly.
+      # The days in the log, the daily backups and the price history. The
+      # refresh schedule has a time zone of its own on the settings page.
       TZ: "${CDB_TZ:-Asia/Tokyo}"
       CDB_ADMIN_EMAILS: "${CDB_ADMIN_EMAILS:-}"
       # Run the card-data refresh inside this container: the schedule from the
-      # admin page, and the 立即更新 button. Correct HERE and wrong on the Mac
-      # — see scripts/refresh-daemon.ts for why the two hosts differ.
+      # admin page, and the 立即更新 button. Needs a data
+      # directory with real file locks, which a local dataset has.
       CDB_REFRESH_IN_CONTAINER: "1"
     healthcheck:
       # No curl/wget in node:22-bookworm-slim; /api/health reads a row from
@@ -104,9 +100,9 @@ services:
     #   docker compose -f docker-compose.nas.yml up -d                    # app only
     #   docker compose -f docker-compose.nas.yml --profile auto-update up -d
     #
-    # Without this the required token below would refuse to start ANYTHING,
-    # which is the wrong order — you want the site serving and verified before
-    # you wire up something that can restart it.
+    # Get the site serving first, then add what can restart it. It needs
+    # CDB_WATCHTOWER_TOKEN, a long random string that GitHub Actions sends too;
+    # without one watchtower does not start.
     profiles: ["auto-update"]
     # Two ways in, and they cover each other:
     #   · --interval: the poll. Still there so a deploy isn't lost when the
@@ -124,7 +120,7 @@ services:
       --interval ${CDB_WATCH_INTERVAL:-3600}
       --http-api-update --http-api-periodic-polls
     environment:
-      WATCHTOWER_HTTP_API_TOKEN: "${CDB_WATCHTOWER_TOKEN:?set a long random token; GitHub Actions sends it}"
+      WATCHTOWER_HTTP_API_TOKEN: "${CDB_WATCHTOWER_TOKEN:-}"
     ports:
       - "${CDB_WATCHTOWER_PORT:-8080}:8080"
     volumes:

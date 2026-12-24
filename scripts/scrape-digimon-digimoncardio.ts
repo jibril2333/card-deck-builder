@@ -21,8 +21,7 @@ import {
   UPSERT_CARD_SQL,
 } from "../src/lib/scraper/digimoncardio";
 
-// CDB_DATA_DIR lets a run target a COPY of the DB while the prod container
-// keeps serving the real one (see AGENTS.md).
+// CDB_DATA_DIR points a run at a copy of the database (docs/deploy.md).
 const DB_PATH = path.join(
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync"),
   "digimon.db",

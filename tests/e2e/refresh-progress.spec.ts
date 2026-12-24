@@ -108,6 +108,35 @@ test("a run cut short by a redeploy reads as paused, not failed", async ({
   await expect(page.getByText("失败")).toBeVisible();
 });
 
+test("a source that failed is named, with its reason", async ({ page }) => {
+  fs.writeFileSync(
+    status,
+    JSON.stringify({
+      state: "partial",
+      message: "4660 cards",
+      stages: "cards text prices",
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      failures: [
+        {
+          stage: "text",
+          script: "scrape-digimon-cn.ts",
+          reason: "page 1: HTTP 504",
+        },
+      ],
+    }),
+  );
+  await page.goto("/digimon/settings");
+  await expect(page.getByText("部分失败")).toBeVisible();
+  await expect(page.getByText("page 1: HTTP 504")).toBeVisible();
+
+  // The next run is under way: the last one's failures are not about it.
+  fs.mkdirSync(lock, { recursive: true });
+  await page.reload();
+  await expect(page.getByText("运行中")).toBeVisible();
+  await expect(page.getByText("page 1: HTTP 504")).toHaveCount(0);
+});
+
 test("no run, no bar", async ({ page }) => {
   await page.goto("/digimon/settings");
   await expect(page.getByText(/第 \d+ \/ \d+ 项/)).toHaveCount(0);

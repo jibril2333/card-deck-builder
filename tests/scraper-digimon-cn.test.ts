@@ -4,6 +4,7 @@ import {
   cnEvolutionCost,
   splitCnDual,
   splitCnLink,
+  splitCnOverflow,
   splitCnRequirements,
 } from "@/lib/scraper/digimon-cn";
 
@@ -159,5 +160,31 @@ describe("cnEvolutionCost", () => {
     expect(cnEvolutionCost("-")).toBeNull();
     expect(cnEvolutionCost("")).toBeNull();
     expect(cnEvolutionCost(null)).toBeNull();
+  });
+});
+
+/** The three shapes the feed uses, each from a real card (2026-12-22). */
+describe("splitCnOverflow", () => {
+  const rule = "《溢出<-3>》（若从区域或卡牌的下方，被送到除此以外的场所的场合，则内存值-3）";
+
+  it("takes the rule when it is the whole field (BT19-064 and 72 others)", () => {
+    expect(splitCnOverflow(rule)).toEqual({ inherited: null, specialRule: rule });
+  });
+
+  it("keeps an inherited effect the rule follows (BT19-011)", () => {
+    const inh = "【双方的回合】此数码宝贝的DP消灭效果上限+3000。";
+    expect(splitCnOverflow(`${inh}\n${rule}`)).toEqual({ inherited: inh, specialRule: rule });
+  });
+
+  it("keeps an inherited effect the rule precedes (LM-025)", () => {
+    const inh = "【攻击时】[每回合1次]将对方的1只数码宝贝《退化1》。";
+    const bracketed = "《溢出《-3》》（若从战斗区或卡牌的下方，被送到除此以外的场所的场合，则内存值-3）";
+    expect(splitCnOverflow(`${bracketed}\n${inh}`)).toEqual({ inherited: inh, specialRule: bracketed });
+  });
+
+  it("passes an ordinary inherited effect through", () => {
+    const inh = "【我方的回合】对方废弃区中有5张或更多卡牌的期间，此数码宝贝的DP+1000。"; // BT2-009
+    expect(splitCnOverflow(inh)).toEqual({ inherited: inh, specialRule: null });
+    expect(splitCnOverflow(null)).toEqual({ inherited: null, specialRule: null });
   });
 });

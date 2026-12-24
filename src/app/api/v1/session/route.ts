@@ -16,9 +16,9 @@ import { findSession } from "@/lib/auth/repo";
 import {
   addressFrom,
   checkLogin,
-  describeWait,
   recordFailure,
   recordSuccess,
+  waitMinutes,
 } from "@/lib/auth/throttle";
 import { requireCaller } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/errors";
@@ -46,7 +46,7 @@ export const POST = api(async (req) => {
   if (!gate.allowed) {
     throw new ApiError(
       "RATE_LIMITED",
-      `尝试次数过多,请 ${describeWait(gate.retryAfterMs)}后再试。`,
+      `尝试次数过多,请 ${waitMinutes(gate.retryAfterMs)} 分钟后再试。`,
       { "retry-after": String(Math.ceil(gate.retryAfterMs / 1000)) },
     );
   }

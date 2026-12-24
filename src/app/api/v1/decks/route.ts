@@ -73,7 +73,7 @@ export const POST = api(async (req) => {
     // The retry case. The deck is returned as it stands — a create must not
     // undo edits made between the lost response and this request.
     return false;
-  })();
+  }).immediate();
 
   const detail = deckDetail(id, user.id, langs);
   if (!detail) throw notFound("卡组不存在。");

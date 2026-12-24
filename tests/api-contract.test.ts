@@ -15,7 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { ApiError, statusFor, type ApiErrorCode } from "@/lib/api/errors";
-import { FIELD_LABELS } from "@/lib/cards/field-labels";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { FIELD_SOURCE } from "@/lib/cards/digimon-fields";
 import { enumParam, intParam, langPair, listParam } from "@/lib/api/params";
 
@@ -59,14 +59,16 @@ describe("error codes", () => {
 });
 
 describe("card field labels", () => {
+  const labels = MESSAGES.zh.card.fields;
+
   it("names every field the card model can return", () => {
     for (const key of Object.keys(FIELD_SOURCE)) {
-      expect(FIELD_LABELS[key as keyof typeof FIELD_LABELS], key).toBeTruthy();
+      expect(labels[key as keyof typeof labels], key).toBeTruthy();
     }
   });
 
   it("has no label for a field that no longer exists", () => {
-    for (const key of Object.keys(FIELD_LABELS)) {
+    for (const key of Object.keys(labels)) {
       expect(FIELD_SOURCE[key as keyof typeof FIELD_SOURCE], key).toBeTruthy();
     }
   });

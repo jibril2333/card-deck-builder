@@ -67,7 +67,7 @@ test.describe("a narrow window with a mouse", () => {
   test("keeps the filters out of the sheet, whatever the width", async ({
     page,
   }) => {
-    const search = page.getByPlaceholder("名称 / 编号 · 空格分词");
+    const search = page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词");
     const fab = page.getByRole("button", { name: "筛选", exact: true });
     const bar = page.getByRole("button", { name: /🔍 筛选/ });
 
@@ -119,7 +119,7 @@ test.describe("a tablet in landscape", () => {
     // asked.
     await page.goto("/digimon");
     expect(await sidebarShown(page)).not.toBe("none");
-    await expect(page.getByPlaceholder("名称 / 编号 · 空格分词")).toBeVisible();
+    await expect(page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "筛选", exact: true }),
     ).toBeHidden();
@@ -150,4 +150,31 @@ test.describe("a phone on its side", () => {
     );
     expect(height).toBeGreaterThan(390 * 0.8);
   });
+});
+
+test.describe("the menu on a phone on its side", () => {
+  for (const [name, width, height] of [
+    ["iPhone", 852, 340],
+    ["Duo folded", 594, 368],
+  ] as const) {
+    test.describe(name, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("shows every entry without scrolling", async ({ page }) => {
+        await page.goto("/digimon");
+        await page.getByRole("button", { name: "打开菜单" }).click();
+        const links = page.getByRole("navigation").getByRole("link");
+        await expect(links.filter({ hasText: "设置" })).toBeVisible();
+        expect(await links.count()).toBe(8);
+        for (const link of await links.all()) {
+          await expect(link).toBeInViewport({ ratio: 1 });
+        }
+        // The account and the language are still on screen beside each other.
+        const account = page.getByRole("button", { name: "账号菜单" });
+        await expect(account).toBeInViewport({ ratio: 1 });
+        await account.click();
+        await expect(page.getByRole("button", { name: "登出" })).toBeInViewport({ ratio: 1 });
+      });
+    });
+  }
 });

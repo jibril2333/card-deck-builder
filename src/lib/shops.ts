@@ -10,15 +10,23 @@ export type ShopId = "cardrush" | "pao";
 
 export const SHOPS: Record<
   ShopId,
-  { label: string; search: (code: string) => string }
+  {
+    label: string;
+    /** The shop's line on the price chart. The pair is checked against the
+     *  card surface for contrast and for colour-blind readers. */
+    color: string;
+    search: (code: string) => string;
+  }
 > = {
   cardrush: {
     label: "Cardrush",
+    color: "#338ced",
     search: (code) =>
       `https://www.cardrush-digimon.jp/product-list?keyword=${encodeURIComponent(code)}`,
   },
   pao: {
     label: "PAO",
+    color: "#e76624",
     // Inside the Digimon category: the site-wide search returns other games.
     search: (code) =>
       `https://pao-onlineshop.com/view/search?search_keyword=${encodeURIComponent(code)}` +

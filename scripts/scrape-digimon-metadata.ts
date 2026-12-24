@@ -37,10 +37,14 @@ import {
 } from "../src/lib/scraper/sanity";
 import { reportProgress } from "../src/lib/refresh-progress";
 import { recordSourceRun } from "../src/lib/scrape-health";
+import {
+  OFFICIAL_BLOCKS_DDL,
+  UPSERT_OFFICIAL_BLOCKS_SQL,
+  printedSlots,
+} from "../src/lib/official-blocks";
 
-// CDB_DATA_DIR lets a long run write a COPY of the DB while the prod container
-// keeps serving the real one (host writes to the bind-mounted DB corrupt the
-// container's view — see AGENTS.md).
+// CDB_DATA_DIR points a run at a copy of the database. Writing one a container
+// has open, from outside that container, can corrupt it (docs/deploy.md).
 const DB_PATH = path.join(
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync"),
   "digimon.db",
@@ -81,6 +85,11 @@ async function main() {
   const missingOnly = args.includes("--missing");
 
   const db = new Database(DB_PATH);
+  // What this site printed for each card it returned, for the reconcile step
+  // at the end of the text stage (lib/official-blocks).
+  db.exec(OFFICIAL_BLOCKS_DDL);
+  const recordBlocks = db.prepare(UPSERT_OFFICIAL_BLOCKS_SQL);
+  const seenAt = new Date().toISOString();
 
   let prefixes: string[];
   if (only) {
@@ -217,6 +226,12 @@ async function main() {
     for (const r of rows) {
       const wasExisting = existingCodes.has(r.code);
       upsert.run(r as unknown as Record<string, unknown>);
+      recordBlocks.run({
+        source: "en",
+        code: r.code,
+        printed: printedSlots(r).join(","),
+        seen_at: seenAt,
+      });
       if (r.dual_effect || r.link_requirement) {
         clearMisfiledBlocks.run({
           code: r.code,

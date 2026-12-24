@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
 import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,7 @@ import {
   adjustCardCollectionAction,
   setCardCollectionAction,
 } from "@/app/[game]/actions";
-import { colorHex } from "@/lib/games";
+import { colorSwatch } from "@/lib/games";
 import { RestrictionBadge, type Restriction } from "@/components/restriction-badge";
 
 /**
@@ -41,6 +42,7 @@ export function CollectionTile({
   restriction?: Restriction | null;
 }) {
   const router = useRouter();
+  const { m } = useI18n();
   const [pending, startTransition] = useTransition();
   const [optimisticQty, setOptimisticQty] = useOptimistic(
     quantity,
@@ -95,7 +97,7 @@ export function CollectionTile({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-[var(--color-muted-fg)] text-xs">
-              no image
+              {m.common.noImage}
             </div>
           )}
           {qty > 0 ? (
@@ -130,7 +132,7 @@ export function CollectionTile({
             {card.color ? (
               <span
                 className="chip-dot shrink-0"
-                style={{ background: colorHex(card.color) }}
+                style={colorSwatch(card.color)}
               />
             ) : null}
             <span className="truncate">{card.code}</span>

@@ -21,10 +21,16 @@
  * landscape has fingers but also 1024px, which is enough for the column, and
  * it gets the desktop layout like any other wide screen.
  *
- * What lands here: phones either way up, and tablets in portrait.
+ * What lands here: phones either way up, and tablets in portrait. What does
+ * not: an unfolded iPhone Duo in landscape, 951x585 — under 64rem, but wide
+ * and tall enough for the column all the same (see `.filter-sheet`), and still
+ * so at 827x509, which is what the same screen reports with the page zoomed to
+ * 115%. The three conditions are "not that": too narrow, too short, or upright.
  */
 @custom-variant touch {
-  @media (pointer: coarse) and (max-width: 63.99rem) {
+  @media (pointer: coarse) and (max-width: 49.99rem),
+    (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem),
+    (pointer: coarse) and (max-width: 63.99rem) and (orientation: portrait) {
     @slot;
   }
 }
@@ -39,6 +45,17 @@
  */
 @custom-variant narrow {
   @media (pointer: fine) and (max-width: 63.99rem) {
+    @slot;
+  }
+}
+
+/**
+ * `sideways:` — a phone on its side, where height runs out long before width.
+ * The same landscape screens as the search bar's rule further down.
+ */
+@custom-variant sideways {
+  @media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+    (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
     @slot;
   }
 }
@@ -124,13 +141,8 @@ body {
  *
  * The three repeating gradients are at deliberately unrelated angles so their
  * intersections read as irregular shards rather than a plaid. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image:
+html {
+  --backdrop:
     repeating-linear-gradient(
       66deg,
       transparent 0 78px,
@@ -158,18 +170,65 @@ body::before {
       transparent 0 calc(100% - 1px),
       color-mix(in oklch, var(--color-accent) 26%, transparent) calc(100% - 1px)
     );
-  background-size:
+  --backdrop-size:
     auto,
     auto,
     auto,
     54px 54px,
     54px 54px;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--backdrop);
+  background-size: var(--backdrop-size);
   mask-image: linear-gradient(
     #000 0%,
     #000 55%,
     color-mix(in srgb, #000 45%, transparent) 100%
   );
   opacity: 0.7;
+}
+
+/* On an iPhone the backdrop is the page's own background instead, and scrolls
+   with it. Safari there cuts off anything fixed or sticky above its address
+   bar, yet shows the page around and below that bar, so the pattern stopped
+   98px short of the edge of a folded Duo. Only the canvas is painted that far
+   down, and `background-attachment: fixed` does nothing on iOS.
+
+   The layer of page colour over it stands in for `opacity: 0.7`. There is no
+   fade towards the bottom of the screen: a scrolling pattern cannot have one,
+   and cards and panels cover this one instead of showing it through. The
+   @supports is true on iOS and iPadOS only. */
+@supports (-webkit-touch-callout: none) {
+  html {
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--color-bg) 30%, transparent) 0 100%
+      ),
+      var(--backdrop);
+    /* The root element is one screen tall, so `auto` would start the three
+       slanted layers over at every screenful, with a visible cut. A tile as
+       tall as a layer's own vertical period (length / cos angle) meets the
+       next one exactly. */
+    background-size:
+      auto,
+      100% calc(190px / cos(66deg)),
+      100% calc(260px / cos(34deg)),
+      100% calc(620px / cos(14deg)),
+      54px 54px,
+      54px 54px;
+  }
+  body {
+    background: none;
+  }
+  body::before {
+    content: none;
+  }
 }
 
 * {
@@ -195,6 +254,21 @@ body::before {
   textarea,
   [contenteditable]:not([contenteditable="false"]) {
     font-size: 16px;
+  }
+}
+
+/* iOS draws a select's arrow in black whatever the colours around it, which on
+   this background is no arrow at all. The stroke is --color-muted-fg in sRGB: a
+   data URI cannot read a variable. */
+@media (pointer: coarse) {
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2391a0b1' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.75rem;
+    padding-right: 1.5rem;
   }
 }
 
@@ -254,8 +328,13 @@ body::before {
   }
 }
 
+/* `--sheet-from` is the edge the panel slides in from, and it is how
+   filter-panel.tsx knows which form is on screen: which way a drag dismisses
+   it, and — when it is unset — that this is a column with nothing to dismiss.
+   The media queries stay here, in one place. */
 @media (pointer: coarse) and (max-width: 63.99rem) {
   .filter-sheet {
+    --sheet-from: bottom;
     position: fixed;
     inset-inline: 0;
     bottom: 0;
@@ -280,13 +359,167 @@ body::before {
   }
 }
 
-/* A phone on its side: 390px of height, and the sheet is competing with it.
-   Take more of the screen and give the padding back to the controls — there
-   is no room to spare vertically and plenty across. */
-@media (pointer: coarse) and (max-height: 30rem) {
+/* A very short screen held upright: take more of the height. */
+@media (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) {
   .filter-sheet {
     max-height: 88dvh;
     padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The keyword and the filter button in the top bar. Off everywhere but in the
+   form below. */
+.search-bar {
+  display: none;
+}
+
+/* A phone on its side — 844x390, or an iPhone Duo's outer screen at 594x368.
+   Height is the scarce thing and width is not. The keyword goes into the site's
+   top bar, which is there anyway, and the other filters come in from the right
+   next to the results, which give up the width and stay in use. Nothing covers
+   them, so there is nothing to dim, lock or tap away.
+
+   Every landscape screen that does not get the column below is in here, so
+   that turning the phone sideways never brings the panel up from the bottom:
+   page zoom moves these sizes about, and a gap between the two rules is a gap
+   someone's zoom level falls into. */
+@media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  /* Laid over the top bar, clear of the menu button (0.75rem + 2.25rem +
+     0.5rem). Full width all the same: Safari colours the strip above the page
+     from the fixed element it finds there. */
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 31;
+    height: 3.5rem;
+    padding-inline: 3.5rem 0.75rem;
+    pointer-events: none;
+  }
+  .search-bar > * {
+    pointer-events: auto;
+  }
+  body:has(.search-bar) .topbar-rest,
+  .sheet-keyword,
+  .filter-fab {
+    display: none;
+  }
+  /* The count is in the bar and the title says what the page plainly is. Kept
+     for a screen reader. */
+  .search-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .filter-sheet {
+    --sheet-from: right;
+    /* Safari's address bar floats over the page here, and a panel that ends at
+       the viewport's edge ends in mid-air above it. This one runs on
+       underneath; the padding brings the last control back up. */
+    --sheet-under: 8rem;
+    inset: calc(3.5rem + 1px) 0 calc(-1 * var(--sheet-under)) auto;
+    /* Under half, so that two cards still fit beside it at 594px. */
+    width: min(20rem, 49vw);
+    max-height: none;
+    z-index: 29;
+    overscroll-behavior: contain;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0;
+    padding: 0.75rem calc(1rem + env(safe-area-inset-right))
+      calc(var(--sheet-under) + 0.75rem + env(safe-area-inset-bottom)) 1rem;
+    box-shadow: none;
+    transform: translateX(100%);
+  }
+  .filter-sheet[data-open] {
+    transform: translateX(0);
+  }
+  .sheet-grip {
+    display: none;
+  }
+  /* Not merely invisible. Safari takes a full-screen layer touching the bottom
+     edge for a dimmed page, stops drawing the page under its address bar and
+     fills that strip with one colour: a fifth of the screen, cut off. */
+  .filter-backdrop {
+    display: none;
+  }
+
+  /* The same width as in `.filter-sheet`, which these are not inside. */
+  .search-layout:has(.filter-sheet[data-open]) {
+    padding-right: calc(min(20rem, 49vw) + 0.75rem);
+  }
+  .search-layout:has(.filter-sheet[data-open]) .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(8rem, 45%), 1fr));
+  }
+}
+
+/* An iPhone Duo unfolded, in landscape (951x585): a touch screen under 64rem
+   with room for the column. It scrolls on its own and stays put while the
+   results move, because 585px is less than the filters are tall and the search
+   box is the one control that must not scroll away. The offset is the sticky
+   top bar (3.5rem and its border), which this width still has. */
+@media (pointer: coarse) and (min-width: 50rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .filter-sheet {
+    --sheet-from: initial;
+    position: sticky;
+    inset: auto;
+    top: calc(3.5rem + 1px);
+    z-index: auto;
+    max-height: calc(100dvh - 3.5rem - 1px);
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    /* The inline padding keeps focus rings from being cut by the scroller. */
+    padding: 1rem 0.25rem calc(1rem + env(safe-area-inset-bottom));
+    margin-inline: -0.25rem;
+    box-shadow: none;
+    transform: none;
+    visibility: visible;
+    transition: none;
+  }
+}
+
+/* The search page's two halves: filters, results. The filters take a column
+   where they are one, and no space at all where they are a sheet — an empty
+   first row still cost its gap, 24px of nothing above the title. */
+.search-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+@media (min-width: 64rem) {
+  .search-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+@media (pointer: coarse) and (max-width: 63.99rem) {
+  .search-layout {
+    row-gap: 0;
+  }
+}
+@media (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) {
+  .search-layout {
+    padding-block: 0.75rem;
+  }
+}
+/* 15rem leaves the results 643px: four 150px tiles and their gaps, with 7px
+   to spare. At 16rem it is three. From 50rem up there is room for three. */
+@media (pointer: coarse) and (min-width: 50rem) and (max-width: 63.99rem) and (min-height: 30.01rem) and (orientation: landscape) {
+  .search-layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    column-gap: 1.25rem;
+    padding-block: 0;
+  }
+  .search-layout > section {
+    padding-block: 1rem;
   }
 }
 
@@ -379,6 +612,277 @@ body::before {
   }
   .card-grid .card-caption .card-price {
     display: block;
+  }
+}
+
+/* The card page. Three arrangements of the same parts:
+ *
+ *   · narrow — the art small, with the name and the numbers beside it, then
+ *     the other arts, the text, the prices and the rulings. A full-width card
+ *     put its own name a screen and a half down.
+ *   · a phone on its side — the art stays put on the left, as tall as the
+ *     screen has room for, and everything else scrolls past it. The other arts
+ *     come after the text here: picking one changes a picture still in view.
+ *   · 48rem and up — two columns: the art with the prices under it, and the
+ *     text.
+ *
+ * The art and the strip are one component and the text column is one element,
+ * so both give up their boxes (`display: contents`) where their parts have to
+ * be placed separately. */
+.card-detail {
+  display: grid;
+  column-gap: 1rem;
+  grid-template-columns: min(40%, 15rem) minmax(0, 1fr);
+  grid-template-areas:
+    "art head"
+    "strip strip"
+    "text text"
+    "side side"
+    "more more";
+}
+
+.card-gallery,
+.card-main {
+  display: contents;
+}
+
+.card-art {
+  grid-area: art;
+  align-self: start;
+}
+
+.card-head {
+  grid-area: head;
+}
+
+.card-strip {
+  grid-area: strip;
+  min-width: 0;
+}
+
+.card-text {
+  grid-area: text;
+}
+
+.card-side {
+  grid-area: side;
+  align-self: start;
+}
+
+.card-more {
+  grid-area: more;
+}
+
+.card-strip,
+.card-text,
+.card-side,
+.card-more {
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  .card-detail {
+    column-gap: 1.5rem;
+    grid-template-columns: 300px minmax(0, 1fr);
+    /* The last row takes up the difference, so a long text column does not
+       spread the left one out. */
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "art main"
+      "strip main"
+      "side main";
+  }
+
+  .card-main {
+    display: block;
+    grid-area: main;
+  }
+
+  .card-strip {
+    margin-top: 0.5rem;
+  }
+
+  .card-side {
+    margin-top: 0.75rem;
+  }
+}
+
+/* The same screens that get the search bar in the top bar. */
+@media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .card-page {
+    padding-block: 0.75rem;
+  }
+
+  .card-back {
+    margin-bottom: 0.5rem;
+  }
+
+  .card-detail {
+    column-gap: 1.25rem;
+    /* Everything above the art, the gap under it, and the card's own 5:7: the
+       whole card is on screen before anything is scrolled. */
+    grid-template-columns:
+      min(max(8rem, (100svh - 7rem) * 5 / 7), 40%)
+      minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas:
+      "art head"
+      "art text"
+      "art strip"
+      "art side"
+      "art more";
+  }
+
+  .card-main {
+    display: contents;
+  }
+
+  .card-art {
+    position: sticky;
+    top: calc(3.5rem + 0.75rem);
+  }
+
+  .card-strip,
+  .card-side {
+    margin-top: 1.25rem;
+  }
+}
+
+/* The arts on a phone: four across, as on every page of card art, and one row
+   of them — the fifth onwards is a swipe away, with its edge showing, rather
+   than another row between the card and its text. The padding is room for the
+   selected one's ring, which a scrolling box would cut off. */
+@media (pointer: coarse) and (max-width: 47.99rem),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .card-strip .art-strip {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min((100% - 3 * 0.375rem) / 4, 5.5rem);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin: -2px;
+    padding: 2px;
+  }
+
+  .card-strip .art-strip:has(> :nth-child(5)) {
+    grid-auto-columns: min((100% - 4 * 0.375rem) / 4.4, 5.5rem);
+  }
+
+  .card-strip .art-strip > * {
+    width: auto;
+  }
+}
+
+/* A deck's page on a phone held sideways. Everything above the cards — the way
+   back, the banner, the buttons, the counts — took the whole 368px, and the
+   first card was a scroll away. Here it is two or three short rows: the banner
+   shrinks to one line beside the way back, and the counts to one line that
+   scrolls sideways if it has to. Upright there is height to spend and the
+   banner keeps its size. */
+@media (pointer: coarse) and (max-width: 49.99rem) and (orientation: landscape),
+  (pointer: coarse) and (max-width: 63.99rem) and (max-height: 30rem) and (orientation: landscape) {
+  .deck-page {
+    padding-block: 0.5rem;
+  }
+
+  .deck-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.5rem;
+    align-items: center;
+  }
+  .deck-top > * {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .deck-top > .deck-back {
+    grid-column: 1;
+  }
+  .deck-top > .deck-header {
+    grid-column: 2;
+  }
+
+  .deck-banner {
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+  .deck-cover {
+    height: 2rem;
+    border-width: 1px;
+  }
+  .deck-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .deck-name {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  /* Cut to one line by height, not by `white-space`: this is edited in place,
+     and the line breaks in it have to stay line breaks. */
+  .deck-notes {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    max-height: 1.25rem;
+    margin: 0;
+    overflow: hidden;
+  }
+  .deck-notes:focus-within {
+    max-height: none;
+  }
+
+  /* Slim enough that the mode switch, the three buttons and the pool share one
+     row at 594px. The menus these buttons open are not direct children, and
+     keep their own padding. */
+  .deck-tools {
+    gap: 0.375rem;
+  }
+  .deck-tools > a,
+  .deck-tools > div > a,
+  .deck-tools > div > button {
+    padding-inline: 0.5rem;
+  }
+  .deck-tools > div > button {
+    min-width: 0;
+  }
+  .deck-tools > span > select {
+    max-width: 6.5rem;
+  }
+
+  .deck-counts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .deck-counts > * {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+  .deck-counts select {
+    max-width: 7.5rem;
+  }
+
+  /* The shopping panel: the filter and the cart button on one row. */
+  .deck-buying {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+  .deck-buying > :nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .deck-cards {
+    margin-top: 0.5rem;
   }
 }
 

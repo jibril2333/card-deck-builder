@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
 
 /**
  * The search filters, which are a sidebar on a desktop and a bottom sheet on a
@@ -20,90 +21,139 @@ import { useEffect, useRef, useState } from "react";
  *   · room for the column — it is just there, open, no control at all;
  *   · a mouse without the room (`narrow:`) — the old bar above the results,
  *     collapsed by default;
- *   · fingers (`touch:`) — the sheet, whatever the width, because a tablet in
- *     landscape is wide and still has no cursor to hover with.
+ *   · fingers without the room (`touch:`) — upright, the sheet from the bottom
+ *     edge, opened by the round button. Sideways, where height is what there is
+ *     least of, the keyword and the opener move into the site's top bar and
+ *     the rest comes in from the right, beside the results instead of over
+ *     them.
+ *
+ * Which one is on screen can change under an open panel: unfolding an iPhone
+ * Duo turns the sheet into the column without a reload.
  */
+
+/** The edge the panel slides in from, or null where it is not a sheet. */
+function sheetEdge(el: HTMLElement): "bottom" | "right" | null {
+  const from = getComputedStyle(el).getPropertyValue("--sheet-from").trim();
+  return from === "bottom" || from === "right" ? from : null;
+}
+
 export function FilterPanel({
   activeCount,
+  bar,
   children,
 }: {
   activeCount: number;
+  /** What the top bar of a phone held sideways shows beside the opener. */
+  bar: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const { m } = useI18n();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   // Escape closes it, and the page behind stops scrolling while it is up —
   // otherwise a flick meant for the sheet's own list carries the results away
-  // underneath it.
+  // underneath it. Only the sheet that covers the results does this. Under the
+  // desktop bar the panel is part of the page, and locking the page would put
+  // its lower half out of reach; from the right the results stand beside it,
+  // there to be scrolled.
+  //
+  // A sheet that stops being one while open (the phone was unfolded) closes.
+  // Left open it would hold the lock with nothing on screen to release it.
   useEffect(() => {
-    if (!open) return;
+    const el = sheetRef.current;
+    if (!open || !el) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", onKey);
+    if (!sheetEdge(el)) {
+      return () => document.removeEventListener("keydown", onKey);
+    }
     const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const lock = () => {
+      document.body.style.overflow =
+        sheetEdge(el) === "bottom" ? "hidden" : previous;
+    };
+    const onResize = () => {
+      if (!sheetEdge(el)) setOpen(false);
+      else lock();
+    };
+    window.addEventListener("resize", onResize);
+    lock();
     return () => {
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
       document.body.style.overflow = previous;
     };
   }, [open]);
 
-  // Flick it back down to dismiss it, which is how every other sheet on a
-  // phone behaves — reaching back up to the backdrop is a stretch when the
-  // sheet takes three quarters of the screen.
+  // Flick it back the way it came to dismiss it, which is how every other
+  // sheet on a phone behaves — reaching back up to the backdrop is a stretch
+  // when the sheet takes three quarters of the screen.
   //
-  // The gesture only starts when the sheet's own list is already at the top,
-  // so scrolling the filters still scrolls them, and the listener has to be
-  // native and non-passive: React's onTouchMove cannot preventDefault, and
-  // without that the browser scrolls the sheet while the finger is dragging
-  // it.
+  // From the bottom, the gesture only starts when the sheet's own list is
+  // already at the top, so scrolling the filters still scrolls them. From the
+  // right the two never compete: a drag that sets off vertically is a scroll.
+  // The listener has to be native and non-passive: React's onTouchMove cannot
+  // preventDefault, and without that the browser scrolls the sheet while the
+  // finger is dragging it.
   useEffect(() => {
     const el = sheetRef.current;
     if (!el || !open) return;
-    // The same condition the CSS uses for the sheet. Anywhere else this
-    // element is a plain column, and a stray drag must not move it.
-    if (!matchMedia("(pointer: coarse) and (max-width: 63.99rem)").matches) {
-      return;
-    }
     el.style.transform = "";
     el.style.transition = "";
 
+    // Read per gesture, not once: the phone can be turned with the sheet up.
+    // Null where this element is a plain column, which a drag must not move.
+    let edge: ReturnType<typeof sheetEdge> = null;
+    let startX = 0;
     let startY = 0;
     let startedAt = 0;
-    let dy = 0;
+    /** How far the finger has gone toward the edge the sheet came from. */
+    let moved = 0;
     let tracking = false;
     let dragging = false;
+    const slide = (to: string) =>
+      edge === "right" ? `translateX(${to})` : `translateY(${to})`;
 
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
-      tracking = el.scrollTop <= 0;
+      edge = sheetEdge(el);
+      tracking = edge === "right" || (edge === "bottom" && el.scrollTop <= 0);
+      startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       startedAt = e.timeStamp;
-      dy = 0;
+      moved = 0;
     };
     const onMove = (e: TouchEvent) => {
       if (!tracking) return;
-      dy = e.touches[0].clientY - startY;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!dragging && edge === "right" && Math.abs(dy) > 6 && Math.abs(dy) > dx) {
+        tracking = false;
+        return;
+      }
+      moved = edge === "right" ? dx : dy;
       // A few pixels of slop so a tap on a checkbox is still a tap.
-      if (!dragging && dy > 6) {
+      if (!dragging && moved > 6) {
         dragging = true;
         el.style.transition = "none";
       }
       if (!dragging) return;
       e.preventDefault();
-      el.style.transform = `translateY(${Math.max(0, dy)}px)`;
+      el.style.transform = slide(`${Math.max(0, moved)}px`);
     };
     const onEnd = (e: TouchEvent) => {
       tracking = false;
       if (!dragging) return;
       dragging = false;
-      const speed = dy / Math.max(1, e.timeStamp - startedAt);
-      const far = dy > el.getBoundingClientRect().height * 0.25;
+      const speed = moved / Math.max(1, e.timeStamp - startedAt);
+      const box = el.getBoundingClientRect();
+      const far = moved > (edge === "right" ? box.width : box.height) * 0.25;
       el.style.transition = "";
       if (far || speed > 0.5) {
         // Hand it to the CSS mid-flight: `data-open` comes off on the next
-        // render and carries it the rest of the way down.
-        el.style.transform = "translateY(100%)";
+        // render and carries it the rest of the way out.
+        el.style.transform = slide("100%");
         setOpen(false);
       } else {
         el.style.transform = "";
@@ -119,8 +169,10 @@ export function FilterPanel({
       el.removeEventListener("touchmove", onMove);
       el.removeEventListener("touchend", onEnd);
       el.removeEventListener("touchcancel", onEnd);
-      // The inline transform is left alone on purpose: on the way out it is
-      // what the closing slide starts from, and opening again clears it above.
+      // Off the element again: closed, the stylesheet holds the sheet at the
+      // same place, and an inline transform would outlive the sheet — the
+      // column it turns into when the phone unfolds would stay pushed away.
+      el.style.transform = "";
     };
   }, [open]);
 
@@ -135,7 +187,7 @@ export function FilterPanel({
         className="hidden narrow:flex w-full h-10 mb-3 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] items-center justify-between text-sm cursor-pointer"
       >
         <span className="flex items-center gap-2 font-medium">
-          🔍 筛选
+          {m.filters.filterButton}
           {activeCount > 0 ? (
             <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-xs font-bold">
               {activeCount}
@@ -145,14 +197,37 @@ export function FilterPanel({
         <span className="text-[var(--color-muted-fg)]">{open ? "▲" : "▼"}</span>
       </button>
 
+      {/* A phone held sideways: the keyword and the opener, over the site's own
+          top bar. Always in the DOM and chosen by the stylesheet, so it is
+          there in the first paint. */}
+      <div className="search-bar">
+        {bar}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={m.filters.filter}
+          aria-expanded={open}
+          className={`shrink-0 h-9 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] text-sm flex items-center gap-1.5 cursor-pointer ${
+            open ? "text-[var(--color-accent)]" : ""
+          }`}
+        >
+          {m.filters.filter}
+          {activeCount > 0 ? (
+            <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-[10px] font-bold">
+              {activeCount}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
       {/* The opener. Bottom-right, thumb height, and it says how many filters
           are on — that count is the reason to open it. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="筛选"
+        aria-label={m.filters.filter}
         aria-expanded={open}
-        className="hidden touch:flex fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 w-13 h-13 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-xl shadow-lg items-center justify-center cursor-pointer"
+        className="filter-fab hidden touch:flex fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 w-13 h-13 rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] text-xl shadow-lg items-center justify-center cursor-pointer"
       >
         🔍
         {activeCount > 0 ? (
@@ -165,7 +240,7 @@ export function FilterPanel({
       {open ? (
         <div
           onClick={() => setOpen(false)}
-          className="hidden touch:block fixed inset-0 z-40 bg-black/40"
+          className="filter-backdrop hidden touch:block fixed inset-0 z-40 bg-black/40"
         />
       ) : null}
 
@@ -178,10 +253,12 @@ export function FilterPanel({
         data-open={open ? "" : undefined}
       >
         {/* The grab handle: it says the sheet came up from the bottom, and now
-            it says the truth — drag it back down and it goes. */}
+            it says the truth — drag it back down and it goes. The panel from
+            the side has none (see globals.css): the button that opened it is
+            still on screen and closes it. */}
         <div
           aria-hidden
-          className="hidden touch:block mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-border)]"
+          className="sheet-grip hidden touch:block mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-border)]"
         />
         {children}
       </div>

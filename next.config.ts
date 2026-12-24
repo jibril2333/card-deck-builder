@@ -17,6 +17,31 @@ const baseConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": ["node_modules.nosync/**", "data.nosync/**", ".next.nosync/**"],
   },
+  poweredByHeader: false,
+  // No Strict-Transport-Security here: the image also runs on plain http inside
+  // a home network, and whether a host is https-only is up to whoever puts the
+  // proxy in front of it.
+  headers: () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+      ],
+    },
+    // Passes on whatever the card-image hosts answer, content type included.
+    // Should that ever be a page, it is shown inert: no scripts, no access to
+    // this site's cookies.
+    {
+      source: "/api/card-image",
+      headers: [
+        {
+          key: "Content-Security-Policy",
+          value: "default-src 'none'; frame-ancestors 'none'; sandbox",
+        },
+      ],
+    },
+  ],
 };
 
 // Build output lives under `.next.nosync/`. The project sits in an

@@ -15,6 +15,13 @@
  *   · a full snapshot is taken before each run, kept as `.refresh-before.db`.
  *     It is both the changelog's "before" side and a restore point.
  *
+ * ## One source failing costs that source
+ *
+ * Every script reads its own source and upserts, so none needs the one before
+ * it to have succeeded, and a failure is recorded while the rest carry on. The
+ * reconcile step is the only one that removes anything, and it acts only on
+ * what the two official sites printed in this run (`lib/official-blocks`).
+ *
  * ## The precondition is the FILESYSTEM
  *
  * The database has to live on a filesystem whose locks are real. Demonstrated
@@ -35,7 +42,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, type StdioOptions } from "node:child_process";
 import Database from "better-sqlite3";
 import {
   parseSchedule,
@@ -45,6 +52,11 @@ import {
 } from "../src/lib/refresh-schedule";
 import { REFRESH_STAGES, REFRESH_STAGE_IDS } from "../src/lib/refresh-stages";
 import { clearProgress } from "../src/lib/refresh-progress";
+import {
+  failureReason,
+  type RefreshFailure,
+  type RefreshOutcome,
+} from "../src/lib/refresh-result";
 
 const DATA_DIR = process.env.CDB_DATA_DIR ?? "/app/data.nosync";
 const LIVE_DB = path.join(DATA_DIR, "digimon.db");
@@ -63,8 +75,21 @@ const LOG_FILE = path.join(DATA_DIR, "refresh.log");
  * never happen and the panel reports a failure, when what occurred was an
  * interruption. Written when a run starts, trimmed as each stage finishes,
  * removed when the run ends; read once at startup.
+ *
+ * It carries what the run has been through as well, so that the second half
+ * reports on both: the changelog compares with the snapshot taken at the real
+ * start, and a source that failed before the interruption is still named.
  */
 const RESUME_FILE = path.join(DATA_DIR, "refresh-resume.json");
+
+type RunSoFar = {
+  startedAt: string;
+  /** `.refresh-before.db` holds the database as it was at `startedAt`. */
+  snapshot: boolean;
+  /** At least one script finished. */
+  succeeded: boolean;
+  failures: RefreshFailure[];
+};
 /** Bundled JS next to this file when running in the image; source when not. */
 const SCRIPTS_DIR = process.env.CDB_SCRIPTS_DIR ?? __dirname;
 const TICK_MS = 60_000;
@@ -95,11 +120,12 @@ function writeJsonAtomic(file: string, value: unknown) {
 
 /** Same shape the shell writes — the admin page reads one file either way. */
 function writeStatus(
-  state: "running" | "ok" | "failed",
+  state: "running" | RefreshOutcome,
   message: string,
   stages: string[],
   startedAt: string,
   trigger: string,
+  failures: RefreshFailure[] = [],
 ) {
   writeJsonAtomic(STATUS_FILE, {
     state,
@@ -108,6 +134,7 @@ function writeStatus(
     trigger,
     startedAt,
     updatedAt: new Date().toISOString(),
+    ...(failures.length ? { failures } : {}),
   });
 }
 
@@ -122,26 +149,83 @@ function writeStatus(
  * afterwards, by the resume file the next start finds — see RESUME_FILE.
  */
 
+type ScriptResult = { ok: boolean; stdout: string; reason: string };
+
+/** How much of a script's stderr is kept to find the reason in. */
+const STDERR_TAIL = 16 * 1024;
+
 /**
  * Run one bundled script and resolve when it exits. Async so a stage can start
  * two of them at once.
+ *
+ * stderr is echoed and its end kept, because that is where a failed script
+ * says why. With `capture`, stdout comes back as well — still echoed, so the
+ * container log reads the same either way.
  */
-function runScriptAsync(name: string, args: string[] = []): Promise<boolean> {
+function runScript(
+  name: string,
+  args: string[] = [],
+  capture = false,
+): Promise<ScriptResult> {
   const js = path.join(SCRIPTS_DIR, name.replace(/\.ts$/, ".js"));
   const useSource = !fs.existsSync(js);
+  const options = {
+    stdio: ["ignore", capture ? "pipe" : "inherit", "pipe"] as StdioOptions,
+    env: { ...process.env, CDB_DATA_DIR: DATA_DIR },
+  };
   const child = useSource
-    ? spawn("npx", ["tsx", path.join("scripts", name), ...args], {
-        stdio: ["ignore", "inherit", "inherit"],
-        env: { ...process.env, CDB_DATA_DIR: DATA_DIR },
-      })
-    : spawn(process.execPath, [js, ...args], {
-        stdio: ["ignore", "inherit", "inherit"],
-        env: { ...process.env, CDB_DATA_DIR: DATA_DIR },
-      });
-  return new Promise((resolve) => {
-    child.on("close", (code) => resolve(code === 0));
-    child.on("error", () => resolve(false));
+    ? spawn("npx", ["tsx", path.join("scripts", name), ...args], options)
+    : spawn(process.execPath, [js, ...args], options);
+  let stdout = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    stdout += chunk;
+    process.stdout.write(chunk);
   });
+  let stderr = Buffer.alloc(0);
+  child.stderr?.on("data", (chunk: Buffer) => {
+    stderr = Buffer.concat([stderr, chunk]).subarray(-STDERR_TAIL);
+    process.stderr.write(chunk);
+  });
+  return new Promise((resolve) => {
+    child.on("close", (code, signal) =>
+      resolve({
+        ok: code === 0,
+        stdout,
+        reason:
+          code === 0
+            ? ""
+            : (signal ?? (failureReason(stderr.toString("utf8")) || `exit ${code}`)),
+      }),
+    );
+    child.on("error", (e) => resolve({ ok: false, stdout, reason: e.message }));
+  });
+}
+
+/** How many cards a database holds; undefined if it cannot be read. */
+function countCards(file: string): number | undefined {
+  try {
+    const db = new Database(file, { readonly: true, fileMustExist: true });
+    try {
+      return (db.prepare("SELECT COUNT(*) n FROM cards").get() as { n: number }).n;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The summary diff-refresh prints as its last line of stdout, or "{}" when
+ * there is none to be had — the notifier reads that as "nothing changed".
+ */
+function diffSummary(stdout: string): string {
+  const line = stdout.trim().split("\n").pop() ?? "";
+  try {
+    return JSON.stringify(JSON.parse(line));
+  } catch {
+    return "{}";
+  }
 }
 
 /** A consistent copy of the live DB, taken while the app keeps serving. */
@@ -169,7 +253,11 @@ function snapshot(): boolean {
  */
 const INSTANCE = `${process.pid}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-async function refresh(stages: string[], trigger: string): Promise<boolean> {
+async function refresh(
+  stages: string[],
+  trigger: string,
+  earlier?: RunSoFar,
+): Promise<boolean> {
   if (fs.existsSync(LOCK_FILE)) {
     const held = fs.readFileSync(LOCK_FILE, "utf8").trim();
     log(`another refresh holds the lock (${held}) — skipping`);
@@ -178,60 +266,72 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
   }
   fs.writeFileSync(LOCK_FILE, `instance ${INSTANCE} since ${new Date().toISOString()}\n`);
 
-  const startedAt = new Date().toISOString();
+  const run: RunSoFar = earlier ?? {
+    startedAt: new Date().toISOString(),
+    snapshot: false,
+    succeeded: false,
+    failures: [],
+  };
+  const { startedAt, failures } = run;
   const chosen = stages.length ? stages : REFRESH_STAGE_IDS;
   log(`=== refresh start (${trigger}): ${chosen.join(" ")} ===`);
   writeStatus("running", `starting: ${chosen.join(" ")}`, chosen, startedAt, trigger);
 
-  let ok = true;
-  let failedStage = "";
+  // What the run changed, for the notification. From 2026-08-20 to 2026-12-18
+  // the daemon passed "{}" here, so every successful run read as "nothing
+  // changed" and the only pushes that ever arrived were failures.
+  let summary = "{}";
   try {
-    const before = snapshot();
+    if (!run.snapshot) run.snapshot = snapshot();
 
     for (const [i, id] of chosen.entries()) {
       const stage = REFRESH_STAGES.find((s) => s.id === id);
       if (!stage) continue;
       // What would be left if this container went away right now.
       writeJsonAtomic(RESUME_FILE, {
+        ...run,
         stages: chosen.slice(i),
         trigger,
-        startedAt,
         updatedAt: new Date().toISOString(),
       });
       writeStatus("running", id, chosen, startedAt, trigger);
+
+      const finish = (script: string, r: ScriptResult) => {
+        if (r.ok) {
+          run.succeeded = true;
+          return;
+        }
+        failures.push({ stage: id, script, reason: r.reason });
+        log(`FAILED ${id}: ${script} — ${r.reason}`);
+      };
       if (stage.parallel && stage.scripts.length > 1) {
         // Different sources, so at once: each keeps its own request rate and
         // the stage takes as long as its slowest script instead of their sum.
         log(`--- ${id}: ${stage.scripts.join(" + ")} (parallel) ---`);
-        const results = await Promise.all(
-          stage.scripts.map((script) => runScriptAsync(script)),
+        await Promise.all(
+          stage.scripts.map(async (script) => finish(script, await runScript(script))),
         );
-        if (results.some((r) => !r)) {
-          failedStage = id;
-          ok = false;
-        }
       } else {
         for (const script of stage.scripts) {
           log(`--- ${id}: ${script} ---`);
-          if (!(await runScriptAsync(script))) {
-            failedStage = id;
-            ok = false;
-            break;
-          }
+          finish(script, await runScript(script));
         }
       }
-      if (!ok) break;
     }
 
-    if (ok && before) {
-      // Never fatal: a refresh that scraped fine must not be reported as a
-      // failure because the bookkeeping did not.
+    if (run.snapshot) {
+      // Whatever failed: what the other sources wrote is in the database now,
+      // and the next run's snapshot will already contain it. Never fatal — a
+      // refresh that scraped fine must not be reported as a failure because
+      // the bookkeeping did not.
       log("--- changelog ---");
-      await runScriptAsync("diff-refresh.ts", [
-        BEFORE_DB,
-        LIVE_DB,
-        `--run-at=${startedAt}`,
-      ]);
+      const diff = await runScript(
+        "diff-refresh.ts",
+        [BEFORE_DB, LIVE_DB, `--run-at=${startedAt}`],
+        true,
+      );
+      if (!diff.ok) log(`changelog failed: ${diff.reason}`);
+      summary = diffSummary(diff.stdout);
     }
   } finally {
     fs.rmSync(LOCK_FILE, { force: true });
@@ -240,38 +340,30 @@ async function refresh(stages: string[], trigger: string): Promise<boolean> {
     clearProgress();
   }
 
-  // The run reached its own end — a success or a failed script, either way
-  // not something to resume.
+  // The run reached its own end, whatever failed on the way: not something to
+  // resume.
   fs.rmSync(RESUME_FILE, { force: true });
 
-  if (ok) {
-    const n = (() => {
-      try {
-        const db = new Database(LIVE_DB, { readonly: true });
-        const r = db.prepare("SELECT COUNT(*) n FROM cards").get() as { n: number };
-        db.close();
-        return r.n;
-      } catch {
-        return -1;
-      }
-    })();
-    writeStatus("ok", `${n} cards`, chosen, startedAt, trigger);
-    log(`=== refresh done (${n} cards) ===`);
-  } else {
-    writeStatus(
-      "failed",
-      `${failedStage} failed; 数据库保持在这次刷新写入的状态,回滚点见 .refresh-before.db`,
-      chosen,
-      startedAt,
-      trigger,
-    );
-    log(`FAILED at ${failedStage}`);
-  }
-  await runScriptAsync(
-    "notify-refresh.ts",
-    ok ? ["ok", "{}"] : ["failed", failedStage || "refresh", "1"],
+  const outcome: RefreshOutcome =
+    failures.length === 0 ? "ok" : run.succeeded ? "partial" : "failed";
+  const cardsBefore = run.snapshot ? countCards(BEFORE_DB) : undefined;
+  const cardsAfter = countCards(LIVE_DB);
+  const n = cardsAfter ?? -1;
+  writeStatus(outcome, `${n} cards`, chosen, startedAt, trigger, failures);
+  log(
+    `=== refresh done (${n} cards)` +
+      (failures.length
+        ? `, failed: ${failures.map((f) => f.script).join(" ")} ===`
+        : " ==="),
   );
-  return ok;
+  await runScript("notify-refresh.ts", [
+    outcome,
+    summary,
+    String(cardsBefore ?? ""),
+    String(cardsAfter ?? ""),
+    JSON.stringify(failures),
+  ]);
+  return failures.length === 0;
 }
 
 /** The admin button drops a file; that's the only signal the app can send. */
@@ -349,15 +441,20 @@ async function main() {
 
   // A run that was cut short — almost always by this container being replaced
   // with a new image — left the stages it had not reached. Finish them before
-  // going back to watching. The scrapes are upserts and the price ones skip
-  // what they already have, so re-entering a half-done stage is cheap.
-  const resume = readJson<{ stages?: string[] }>(RESUME_FILE);
+  // going back to watching. The interrupted stage starts over; the scrapes are
+  // upserts, so that repeats work and nothing else.
+  const resume = readJson<Partial<RunSoFar> & { stages?: string[] }>(RESUME_FILE);
   if (resume?.stages?.length) {
     const stages = resume.stages.filter((id) => REFRESH_STAGE_IDS.includes(id));
     fs.rmSync(RESUME_FILE, { force: true });
     if (stages.length) {
       log(`resuming an interrupted run: ${stages.join(" ")}`);
-      await refresh(stages, "resume");
+      await refresh(stages, "resume", {
+        startedAt: resume.startedAt ?? new Date().toISOString(),
+        snapshot: !!resume.snapshot && fs.existsSync(BEFORE_DB),
+        succeeded: !!resume.succeeded,
+        failures: resume.failures ?? [],
+      });
     }
   }
 

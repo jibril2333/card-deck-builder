@@ -1,14 +1,10 @@
 /**
  * What a refresh actually changed.
  *
- * Run between validation and the swap, against two files the pipeline is
- * already holding: `before.db` (a second consistent snapshot taken at the same
- * moment as the work copy) and the scraped work copy. Nothing is read from the
- * live database and nothing extends the downtime window — by the time this
- * runs, the container is still serving the old file.
- *
- * Rows land in the work copy's `refresh_changes`, so they travel with the
- * database into production and previous runs' rows are already present.
+ * Run by the refresh daemon after the last stage, whether or not a source
+ * failed on the way, against the snapshot taken before the run and the live
+ * card database. The rows go into the live
+ * database's `refresh_changes`.
  *
  *   npx tsx scripts/diff-refresh.ts <before.db> <after.db> [--run-at=ISO]
  *
@@ -238,6 +234,9 @@ function main() {
      VALUES (@run_at, @kind, @code, @lang, @field, @before, @after)`,
   );
   db.transaction(() => {
+    // One set of rows per run: a run interrupted right here is resumed, and
+    // comes back with the same snapshot and the same start.
+    db.prepare("DELETE FROM refresh_changes WHERE run_at = ?").run(runAt);
     for (const c of changes) insert.run({ run_at: runAt, ...c });
   })();
 

@@ -34,15 +34,16 @@ import {
   groupCnArt,
   splitCnDual,
   splitCnLink,
+  splitCnOverflow,
   splitCnRequirements,
   type CnArtRow,
 } from "../src/lib/scraper/digimon-cn";
 import { reportProgress } from "../src/lib/refresh-progress";
 import { recordSourceRun } from "../src/lib/scrape-health";
+import { fetchWithRetry } from "../src/lib/scraper/fetch-retry";
 
-// CDB_DATA_DIR lets a long run write a COPY of the DB while the prod container
-// keeps serving the real one (host writes to the bind-mounted DB corrupt the
-// container's view — see AGENTS.md).
+// CDB_DATA_DIR points a run at a copy of the database. Writing one a container
+// has open, from outside that container, can corrupt it (docs/deploy.md).
 const DB_PATH = path.join(
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync"),
   "digimon.db",
@@ -76,7 +77,7 @@ async function fetchPage(pageNum: number): Promise<{
   list: CnCard[];
   totalPage: number;
 }> {
-  const r = await fetch(`${API}?page=${pageNum}&limit=${PAGE_SIZE}`, {
+  const r = await fetchWithRetry(`${API}?page=${pageNum}&limit=${PAGE_SIZE}`, {
     headers: { "user-agent": UA, accept: "application/json" },
   });
   if (!r.ok) throw new Error(`page ${pageNum}: HTTP ${r.status}`);
@@ -246,6 +247,7 @@ async function main() {
         // A card is Dual or Link, never both, and both hide in the same field.
         const dual = splitCnDual(cleanEffect(c.envolutionEffect));
         const link = splitCnLink(dual.inherited);
+        const overflow = splitCnOverflow(link.inherited);
         upsert.run({
           code,
           lang: "zh",
@@ -260,7 +262,7 @@ async function main() {
           attribute: clean(c.attribute),
           effect_main: main,
           effect_2: cleanEffect(c.safeEffect),
-          effect_3: link.inherited,
+          effect_3: overflow.inherited,
           // `req` is what we peeled off the top of the effect body; the cost
           // line has its own field and was simply never read, so Chinese
           // readers got the ENGLISH digivolve cost via the display fallback.
@@ -271,8 +273,9 @@ async function main() {
           dual_rule: dual.dualRule,
           link_requirement: link.linkRequirement,
           link_effect: link.linkEffect,
-          // [特別ルール] has no counterpart in the CN feed at all.
-          special_rule: null,
+          // No field of its own in the feed; the Overflow rule is the one
+          // [特別ルール] the CN text carries, inside the inherited effect.
+          special_rule: overflow.specialRule,
           image_url: clean(c.imageCover),
         });
         if (link.linkDp !== null) fillLinkDp.run({ code, link_dp: link.linkDp });

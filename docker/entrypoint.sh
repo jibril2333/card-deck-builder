@@ -2,10 +2,7 @@
 # Everything a fresh container needs before the server starts.
 #
 # The point of this file is that `docker run` with an empty volume produces a
-# working site. Before it, the image was half of a deployment: the database had
-# to be built on the host with npm, and the card data had to be scraped by host
-# scripts driven by launchd. Neither travelled with the image, so anyone who
-# pulled it got "数据库文件不存在".
+# working site, with nothing to run on the host.
 set -e
 
 DATA_DIR="${CDB_DATA_DIR:-/app/data.nosync}"
@@ -45,11 +42,9 @@ if [ ! -f "$DATA_DIR/digimon.db" ]; then
   echo "[entrypoint]   docker exec <container> node $SCRIPTS/refresh-daemon.js --once cards sets text art"
 fi
 
-# The refresh daemon. Off by default because it is WRONG on the macOS
-# deployment: there the SQLite files are bind-mounted across the macOS↔VM
-# boundary where POSIX locks don't propagate, and writing them from a second
-# process is the documented way to corrupt the app's view of them. That host
-# keeps its launchd pipeline. See scripts/refresh-daemon.ts.
+# The refresh daemon. Off by default because it needs a data directory whose
+# file locks are real: on a macOS or Windows bind mount, a second process
+# writing the databases corrupts them. See docs/deploy.md.
 if [ "${CDB_REFRESH_IN_CONTAINER:-0}" = "1" ]; then
   echo "[entrypoint] starting refresh daemon"
   keep_alive "refresh daemon" \

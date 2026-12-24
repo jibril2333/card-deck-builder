@@ -82,6 +82,7 @@ export const GET = api(async (req) => {
     items: rows.map((r) => localizer.summary(r)),
     page,
     page_size: pageSize,
+    total,
     has_more: page * pageSize < total,
   });
 });

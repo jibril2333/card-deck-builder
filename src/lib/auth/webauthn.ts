@@ -31,12 +31,12 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/server";
 import { getDB } from "@/lib/db/connection";
+import { SITE_NAME } from "@/lib/site";
 
 function db() {
   return getDB("digimon");
 }
 
-const RP_NAME = "DCG Deck Builder";
 const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
@@ -105,6 +105,20 @@ export function deleteCredential(id: string, userId: string): boolean {
     .run(id, userId);
   return r.changes > 0;
 }
+
+/**
+ * What both ceremonies ask the browser for, and it has to be "required".
+ *
+ * The verify calls below leave `requireUserVerification` at the library's
+ * default, which is true: a response without the UV flag is rejected. Asking
+ * for "preferred" while demanding it is a contract the browser is allowed to
+ * break, and Safari on a Mac with no Touch ID does — it skips verification,
+ * hands over the credential, and the server answers "User verification
+ * required, but user could not be verified". Asking for "required" makes that
+ * Mac prompt for the account password instead. Devices with Face ID or Touch
+ * ID verify either way, which is why this only ever failed on some machines.
+ */
+const USER_VERIFICATION = "required" as const;
 
 // ────────────────────────────────────────────────────────────────────────
 // Challenge storage
@@ -175,7 +189,7 @@ export async function beginRegistration(
 }> {
   const existing = listCredentialsForUser(user.id);
   const options = await generateRegistrationOptions({
-    rpName: RP_NAME,
+    rpName: SITE_NAME,
     rpID,
     userID: new TextEncoder().encode(user.id),
     userName: user.email,
@@ -193,7 +207,8 @@ export async function beginRegistration(
       // Prefer platform authenticators (Touch ID / Windows Hello), but allow
       // cross-platform (security keys) too.
       residentKey: "preferred",
-      userVerification: "preferred",
+      // See USER_VERIFICATION.
+      userVerification: USER_VERIFICATION,
     },
   });
 
@@ -202,6 +217,9 @@ export async function beginRegistration(
 }
 
 export async function finishRegistration(input: {
+  /** What to call an unnamed single-device credential. Written to the row,
+   *  so it is chosen in the language of the moment by the caller. */
+  singleDeviceLabel: string;
   challengeId: string;
   response: RegistrationResponseJSON;
   expectedOrigin: string;
@@ -240,7 +258,7 @@ export async function finishRegistration(input: {
     input.label && input.label.trim()
       ? input.label.trim()
       : credentialDeviceType === "singleDevice"
-        ? "本设备"
+        ? input.singleDeviceLabel
         : "Passkey";
 
   db()
@@ -268,7 +286,11 @@ export async function finishRegistration(input: {
 // Authentication ceremony
 // ────────────────────────────────────────────────────────────────────────
 
-export async function beginAuthentication(rpID: string): Promise<{
+export async function beginAuthentication(
+  rpID: string,
+  /** Offer only this account's passkeys — for someone already signed in. */
+  onlyUserId?: string,
+): Promise<{
   challengeId: string;
   options: PublicKeyCredentialRequestOptionsJSON;
 }> {
@@ -277,7 +299,15 @@ export async function beginAuthentication(rpID: string): Promise<{
   // returned credential's userHandle, which we resolved server-side.
   const options = await generateAuthenticationOptions({
     rpID,
-    userVerification: "preferred",
+    userVerification: USER_VERIFICATION,
+    allowCredentials: onlyUserId
+      ? listCredentialsForUser(onlyUserId).map((c) => ({
+          id: c.credential_id,
+          transports: c.transports
+            ? (c.transports.split(",") as AuthenticatorTransport[])
+            : undefined,
+        }))
+      : undefined,
   });
   const challengeId = storeChallenge(null, "authenticate", options.challenge);
   return { challengeId, options };

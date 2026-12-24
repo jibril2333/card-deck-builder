@@ -51,7 +51,7 @@ test("shows only what you own, or only what you don't", async ({ page }) => {
   await expect(tiles(page)).toHaveCount(2);
   const href = await tiles(page).first().locator("a").first().getAttribute("href");
   const code = decodeURIComponent(href!.split("/").pop()!.split("?")[0]);
-  await page.getByPlaceholder("名称 / 编号 · 空格分词").fill(code);
+  await page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词").fill(code);
   await expect(tiles(page)).toHaveCount(1);
   expect(await totalShown(page)).toBe(1);
 });

@@ -1,6 +1,10 @@
 import { isAdmin } from "@/lib/auth/admin";
-import { buildTestNotification, sendNtfy } from "@/lib/refresh-notify";
-import { readNtfyConfig } from "../route";
+import {
+  adminLink,
+  buildTestNotification,
+  sendNtfy,
+} from "@/lib/refresh-notify";
+import { readNtfyConfig } from "@/lib/ntfy-store";
 
 /**
  * Send one test push.
@@ -11,12 +15,9 @@ import { readNtfyConfig } from "../route";
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export async function POST() {
   if (!(await isAdmin())) return new Response("forbidden", { status: 403 });
-  const origin = new URL(req.url).origin;
-  const r = await sendNtfy(
-    readNtfyConfig(),
-    buildTestNotification(`${origin}/digimon/admin`),
-  );
+  const cfg = readNtfyConfig();
+  const r = await sendNtfy(cfg, buildTestNotification(adminLink(cfg.siteUrl)));
   return Response.json(r, { status: r.ok ? 200 : 502 });
 }

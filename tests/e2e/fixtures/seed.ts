@@ -135,6 +135,27 @@ const CARDS_SCHEMA = `
   UPDATE external_prices SET item_code = '000000012345'
     WHERE source = 'pao' AND card_id = 'BT1-005' AND variant_type = 'base';
 
+  -- Migration 43. A month of prices on one card, so its page has a chart to
+  -- draw: Cardrush moved twice, PAO sold out for a while.
+  CREATE TABLE IF NOT EXISTS price_history (
+    source TEXT NOT NULL,
+    card_id TEXT NOT NULL,
+    variant_type TEXT NOT NULL,
+    day TEXT NOT NULL,
+    price_yen INTEGER NOT NULL,
+    in_stock INTEGER NOT NULL,
+    PRIMARY KEY (card_id, source, variant_type, day)
+  ) WITHOUT ROWID;
+  INSERT OR IGNORE INTO price_history
+    (source, card_id, variant_type, day, price_yen, in_stock)
+    VALUES ('cardrush', 'BT1-084', 'base', date('now','localtime','-30 days'), 420, 1),
+           ('cardrush', 'BT1-084', 'base', date('now','localtime','-18 days'), 380, 1),
+           ('cardrush', 'BT1-084', 'base', date('now','localtime','-5 days'), 300, 1),
+           ('pao', 'BT1-084', 'base', date('now','localtime','-30 days'), 250, 1),
+           ('pao', 'BT1-084', 'base', date('now','localtime','-20 days'), 250, 0),
+           ('pao', 'BT1-084', 'base', date('now','localtime','-11 days'), 180, 1),
+           ('pao', 'BT1-084', 'parallel', date('now','localtime','-30 days'), 3800, 0);
+
   -- Written by the 关键词 refresh stage. The game-knowledge page builds its
   -- keyword table from these two, so a fixture without them only ever
   -- exercises the fallback.
@@ -476,6 +497,13 @@ export function seedDigimonDb(dbPath: string): void {
       }
     });
     insertMany(SEED_CARDS);
+    // The library as first filled, and the two days cards were added since.
+    db.exec(`
+      UPDATE cards SET imported_at = '2026-01-01 03:00:00';
+      UPDATE cards SET imported_at = '2026-03-02 03:00:00' WHERE code = 'ZZ3-003';
+      UPDATE cards SET imported_at = '2026-03-05 03:00:00' WHERE code = 'ZZ3-001';
+      UPDATE cards SET imported_at = '2026-03-05 03:20:00' WHERE code = 'ZZ3-002';
+    `);
 
     // card_sets arrives with migration 34; the fixture stamps user_version at 6
     // and lets the app migrate, but the rows have to exist before the first

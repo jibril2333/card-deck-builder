@@ -87,7 +87,7 @@ test("the picker is absent on a deck you don't own", async ({ page }) => {
   // (decks are readable) but must not offer membership controls.
   await page.context().clearCookies();
   await page.goto(deckUrl);
-  await expect(page.getByText(/只能浏览/)).toBeVisible();
+  await expect(page.getByText(/仅可浏览/)).toBeVisible();
   await expect(page.getByLabel("共享卡池")).toHaveCount(0);
 });
 

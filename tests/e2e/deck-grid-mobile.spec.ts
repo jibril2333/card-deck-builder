@@ -187,21 +187,23 @@ test.describe("art strip", () => {
     }),
   );
 
-  test("four to a row, like every other page of card art", async ({ page }) => {
+  test("one row of four, with the edge of the fifth showing", async ({ page }) => {
     await page.goto("/digimon/card/BT1-084");
     const strip = page.locator(".art-strip");
     await expect(strip).toBeVisible();
     expect(
       await strip.evaluate((g) => {
-        const kids = [...g.children];
-        const tops = kids.map((k) => Math.round(k.getBoundingClientRect().top));
+        const box = g.getBoundingClientRect();
+        const kids = [...g.children].map((k) => k.getBoundingClientRect());
         return {
           count: kids.length,
-          perRow: tops.filter((t) => t === tops[0]).length,
+          rows: new Set(kids.map((k) => Math.round(k.top))).size,
+          whole: kids.filter((k) => k.right <= box.right + 1).length,
+          fifthPeeks: kids[4].left < box.right - 8,
           // Wide enough to tap and to tell the arts apart.
-          width: Math.round(kids[0].getBoundingClientRect().width) > 60,
+          width: kids[0].width > 60,
         };
       }),
-    ).toEqual({ count: 6, perRow: 4, width: true });
+    ).toEqual({ count: 6, rows: 1, whole: 4, fifthPeeks: true, width: true });
   });
 });

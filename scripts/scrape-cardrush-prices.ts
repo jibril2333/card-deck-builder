@@ -28,6 +28,7 @@ import {
   parseCardrushSearchPage,
 } from "../src/lib/scraper/cardrush";
 import { findUserByEmail } from "../src/lib/auth/repo";
+import { quoteWriter } from "../src/lib/db/price-history";
 import { shopSearchUrl } from "../src/lib/shops";
 import { reportProgress } from "../src/lib/refresh-progress";
 import { recordSourceRun } from "../src/lib/scrape-health";
@@ -174,15 +175,7 @@ async function main() {
     }[]).map((r) => [r.code, r.id]),
   );
 
-  const upsert = db.prepare(
-    `INSERT INTO external_prices
-       (source, card_id, variant_type, price_yen, in_stock, fetched_at)
-     VALUES ('cardrush', ?, ?, ?, ?, CURRENT_TIMESTAMP)
-     ON CONFLICT(source, card_id, variant_type) DO UPDATE SET
-       price_yen = excluded.price_yen,
-       in_stock = excluded.in_stock,
-       fetched_at = excluded.fetched_at`,
-  );
+  const writeQuote = quoteWriter(db, "cardrush");
 
   // The card name's katakana reading, taken off the same page. Only ja rows
   // have one, and only where a row already exists — this pass is about
@@ -237,20 +230,20 @@ async function main() {
         } else {
           if (!args.dryRun) {
             if (summary.base_price != null) {
-              upsert.run(
+              writeQuote({
                 cardId,
-                "base",
-                summary.base_price,
-                summary.base_in_stock ? 1 : 0,
-              );
+                variant: "base",
+                price: summary.base_price,
+                inStock: !!summary.base_in_stock,
+              });
             }
             if (summary.parallel_price != null) {
-              upsert.run(
+              writeQuote({
                 cardId,
-                "parallel",
-                summary.parallel_price,
-                summary.parallel_in_stock ? 1 : 0,
-              );
+                variant: "parallel",
+                price: summary.parallel_price,
+                inStock: !!summary.parallel_in_stock,
+              });
             }
             // Per-illustrator detail rows.
             const txListings = db.transaction(() => {
@@ -305,6 +298,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("ERROR:", (err as Error).message);
+  console.error("ERROR:", err);
   process.exit(1);
 });

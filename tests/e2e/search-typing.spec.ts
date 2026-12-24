@@ -20,7 +20,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-const BOX = 'input[placeholder="名称 / 编号 · 空格分词"]';
+const BOX = "#q";
 
 async function slowNetwork(page: Page, latency: number) {
   const cdp = await page.context().newCDPSession(page);

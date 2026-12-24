@@ -83,6 +83,13 @@ COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
 # /tmp uses and is safe here — nothing else in this container shares it.
 RUN mkdir -p /app/backups && chown nextjs:nodejs /app/backups && chmod 1777 /app/backups
 
+# The card this container gets on a Homepage dashboard (gethomepage.dev), which
+# reads these off the container. No homepage.href: the image is public and the
+# address is each deployment's own, so it goes on the container.
+LABEL homepage.group="本地服务" \
+      homepage.name="DCG Deck Builder" \
+      homepage.icon="https://cdn.jsdelivr.net/gh/jibril2333/card-deck-builder@main/src/app/icon.svg"
+
 # Which commit this image was built from. Declared HERE, at the very end, so a
 # new SHA invalidates only this one tiny layer — put it earlier and every build
 # would recompile the app.

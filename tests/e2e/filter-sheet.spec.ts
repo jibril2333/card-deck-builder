@@ -39,7 +39,7 @@ test("opens over the results and says how many filters are on", async ({
   await expect(page.getByRole("button", { name: /🔍 筛选/ })).toBeHidden();
 
   await fab(page).click();
-  const sheet = page.getByPlaceholder("名称 / 编号 · 空格分词");
+  const sheet = page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词");
   await expect(sheet).toBeVisible();
   // The results are still there behind it.
   await expect(cards).toBeVisible();
@@ -78,7 +78,7 @@ async function drag(page: import("@playwright/test").Page, from: { x: number; y:
 test("a drag down closes it, a nudge does not", async ({ page }) => {
   await page.goto("/digimon");
   const sheet = page.locator(".filter-sheet");
-  const field = page.getByPlaceholder("名称 / 编号 · 空格分词");
+  const field = page.locator(".filter-sheet").getByPlaceholder("名称 / 编号 · 空格分词");
 
   await fab(page).click();
   await expect(field).toBeVisible();

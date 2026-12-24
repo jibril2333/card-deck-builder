@@ -18,6 +18,7 @@
 
 import Database from "better-sqlite3";
 import { GAMES } from "../src/lib/games";
+import { quoteWriter } from "../src/lib/db/price-history";
 import { parsePaoSearchPage } from "../src/lib/scraper/pao";
 import { shopSearchUrl } from "../src/lib/shops";
 import { reportProgress } from "../src/lib/refresh-progress";
@@ -67,14 +68,6 @@ async function main() {
   // whole run down for a wait measured in milliseconds.
   db.pragma("busy_timeout = 10000");
   console.log(`Cards DB: ${GAMES.digimon.dbPath}`);
-  // This can run against a database the app has never opened, so the column
-  // it writes has to be ensured here too (migration 41 does it for the app).
-  const hasItemCode = (
-    db.prepare("PRAGMA table_info(external_prices)").all() as { name: string }[]
-  ).some((c) => c.name === "item_code");
-  if (!hasItemCode) {
-    db.exec("ALTER TABLE external_prices ADD COLUMN item_code TEXT");
-  }
 
   let codes = args.only
     ? [args.only]
@@ -99,16 +92,7 @@ async function main() {
     }[]).map((r) => [r.code, r.id]),
   );
 
-  const upsert = db.prepare(
-    `INSERT INTO external_prices
-       (source, card_id, variant_type, price_yen, in_stock, item_code, fetched_at)
-     VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-     ON CONFLICT(source, card_id, variant_type) DO UPDATE SET
-       price_yen = excluded.price_yen,
-       in_stock = excluded.in_stock,
-       item_code = excluded.item_code,
-       fetched_at = excluded.fetched_at`,
-  );
+  const writeQuote = quoteWriter(db, SOURCE);
 
   let priced = 0;
   let none = 0;
@@ -138,24 +122,22 @@ async function main() {
       } else {
         if (!args.dryRun) {
           if (summary.base_price != null) {
-            upsert.run(
-              SOURCE,
+            writeQuote({
               cardId,
-              "base",
-              summary.base_price,
-              summary.base_in_stock ? 1 : 0,
-              summary.base_item_code,
-            );
+              variant: "base",
+              price: summary.base_price,
+              inStock: !!summary.base_in_stock,
+              itemCode: summary.base_item_code,
+            });
           }
           if (summary.parallel_price != null) {
-            upsert.run(
-              SOURCE,
+            writeQuote({
               cardId,
-              "parallel",
-              summary.parallel_price,
-              summary.parallel_in_stock ? 1 : 0,
-              summary.parallel_item_code,
-            );
+              variant: "parallel",
+              price: summary.parallel_price,
+              inStock: !!summary.parallel_in_stock,
+              itemCode: summary.parallel_item_code,
+            });
           }
         }
         const fmt = (p: number | null, s: boolean | null) =>

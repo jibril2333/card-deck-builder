@@ -1,8 +1,8 @@
 /**
  * Push a refresh result to ntfy.
  *
- *   npx tsx scripts/notify-refresh.ts ok '<summary json>' [cardsBefore] [cardsAfter]
- *   npx tsx scripts/notify-refresh.ts failed '<stage>' [exitCode]
+ *   npx tsx scripts/notify-refresh.ts <ok|partial|failed> '<summary json>' \
+ *     [cardsBefore] [cardsAfter] ['<failures json>']
  *
  * Called by the refresh daemon at the very end of a run. It NEVER fails the
  * refresh: a scraped, validated, swapped-in database is not worth throwing
@@ -10,12 +10,11 @@
  * exits 0.
  *
  * Configuration comes from `data.nosync/ntfy.json`, written by the admin page
- * (server / topic / token). Environment variables override it, which is how
+ * (server / topic / token / link). Environment variables override it, which is how
  * the tests point it at a stand-in server:
  *
  *   CDB_NTFY_URL=https://ntfy.example.com/dcg   # topic may be on the URL
  *   CDB_NTFY_TOKEN=tk_…
- *   CDB_PUBLIC_URL=https://deck.example.com   # optional, the tap target
  *
  * Nothing configured = the feature is off and this is a no-op. Deliberately
  * quiet: a machine that was never given a token shouldn't log an error every
@@ -24,13 +23,22 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import Database from "better-sqlite3";
+import { adminEmails } from "../src/lib/auth/admin-emails";
+import { localDay } from "../src/lib/db/price-history";
+import { listWatchedCards } from "../src/lib/db/watched-cards";
+import { GAMES } from "../src/lib/games";
+import { readJsonFile } from "../src/lib/json-file";
+import { findPriceDrops, parsePriceReferences } from "../src/lib/price-watch";
 import {
-  buildFailureNotification,
+  adminLink,
+  buildPriceDropNotification,
   buildRefreshNotification,
   sendNtfy,
   type Notification,
   type RefreshSummary,
 } from "../src/lib/refresh-notify";
+import type { RefreshFailure, RefreshOutcome } from "../src/lib/refresh-result";
 import {
   buildHealthNotification,
   healthReport,
@@ -61,23 +69,19 @@ function loadConfig(): NtfyConfig {
       token: process.env.CDB_NTFY_TOKEN,
     });
   }
-  try {
-    return parseNtfyConfig(
-      JSON.parse(fs.readFileSync(path.join(DATA_DIR, "ntfy.json"), "utf8")),
-    );
-  } catch {
-    return EMPTY_NTFY;
-  }
+  const raw = readJsonFile(path.join(DATA_DIR, "ntfy.json"));
+  return raw === undefined ? EMPTY_NTFY : parseNtfyConfig(raw);
 }
 
-async function send(note: Notification): Promise<void> {
+async function send(note: Notification): Promise<boolean> {
   const cfg = loadConfig();
   if (!ntfyReady(cfg)) {
     console.error("[ntfy] not configured — skipping (管理页 → 更新通知)");
-    return;
+    return false;
   }
   const r = await sendNtfy(cfg, note);
   console.error(r.ok ? `[ntfy] sent: ${note.title}` : `[ntfy] ${r.error}`);
+  return r.ok;
 }
 
 /**
@@ -89,42 +93,91 @@ async function sendHealth(adminUrl: string): Promise<void> {
   if (note) await send(note);
 }
 
-async function main() {
-  const siteUrl = (process.env.CDB_PUBLIC_URL ?? "").replace(/\/+$/, "");
-  const adminUrl = siteUrl && `${siteUrl}/digimon/admin`;
-  const [kind, arg, a, b] = process.argv.slice(2);
+/**
+ * Tell the phone when a card a starred deck is short of got cheaper.
+ *
+ * Compares against `price-watch.json`, so it needs no telling whether this run
+ * included the prices: when they did not move, there is nothing to say. The
+ * file is written only once the push is out — a server that was down tonight
+ * gets the same drops tomorrow.
+ */
+async function sendPriceDrops(siteUrl: string): Promise<void> {
+  const cfg = loadConfig();
+  if (!ntfyReady(cfg) || !cfg.priceDrops) return;
 
-  // Source health goes out on BOTH paths, and before the run's own result: a
-  // stage that failed outright is the loud case, and the quiet one — a source
-  // that still exits 0 while returning nothing — is exactly what would
-  // otherwise be buried under it.
-  await sendHealth(adminUrl);
-
-  if (kind === "failed") {
-    await send(
-      buildFailureNotification(arg || "refresh", Number(a ?? 1), { adminUrl }),
-    );
-    return;
-  }
-  if (kind !== "ok") {
-    console.error(
-      "usage: notify-refresh.ts ok '<summary json>' [before] [after] | failed <stage> [exit]",
-    );
-    return;
-  }
-
-  let summary: RefreshSummary;
-  try {
-    summary = JSON.parse(arg || "{}");
-  } catch {
-    console.error("[ntfy] unreadable summary JSON — skipping");
-    return;
-  }
-  const note = buildRefreshNotification(summary, {
-    cardsBefore: a ? Number(a) : undefined,
-    cardsAfter: b ? Number(b) : undefined,
-    adminUrl,
+  const db = new Database(GAMES.digimon.dbPath, {
+    readonly: true,
+    fileMustExist: true,
   });
+  let cards;
+  try {
+    db.prepare("ATTACH DATABASE ? AS user").run(GAMES.digimon.userDbPath);
+    cards = listWatchedCards(db, {
+      adminEmails: adminEmails(),
+      today: localDay(),
+    });
+  } finally {
+    db.close();
+  }
+
+  const file = path.join(DATA_DIR, "price-watch.json");
+  const { drops, next } = findPriceDrops(
+    cards,
+    parsePriceReferences(readJsonFile(file)),
+    cfg.priceDropMin,
+  );
+  const note = buildPriceDropNotification(drops, { siteUrl });
+  if (note && !(await send(note))) return;
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(next, null, 2));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+/** One of the daemon's JSON arguments; unreadable is logged and empty. */
+function parseArg<T>(name: string, raw: string | undefined, empty: T): T {
+  if (!raw) return empty;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    console.error(`[ntfy] unreadable ${name} JSON — treated as empty`);
+    return empty;
+  }
+}
+
+async function main() {
+  const siteUrl = loadConfig().siteUrl ?? "";
+  const [kind, summaryArg, before, after, failuresArg] = process.argv.slice(2);
+
+  // Source health goes out whatever the outcome, and before the run's own
+  // result: a script that failed outright is the loud case, and the quiet one
+  // — a source that still exits 0 while returning nothing — is exactly what
+  // would otherwise be buried under it.
+  await sendHealth(adminLink(siteUrl));
+
+  // Whatever the outcome too: prices written while some other source failed
+  // are still tonight's prices. Its own catch, so that a database it cannot
+  // read does not cost the message about the run itself.
+  await sendPriceDrops(siteUrl).catch((e) =>
+    console.error(`[ntfy] price drops: ${(e as Error).message}`),
+  );
+
+  if (kind !== "ok" && kind !== "partial" && kind !== "failed") {
+    console.error(
+      "usage: notify-refresh.ts <ok|partial|failed> '<summary json>' [before] [after] ['<failures json>']",
+    );
+    return;
+  }
+  const outcome: RefreshOutcome = kind;
+
+  const note = buildRefreshNotification(
+    parseArg<RefreshSummary>("summary", summaryArg, {}),
+    {
+      outcome,
+      failures: parseArg<RefreshFailure[]>("failures", failuresArg, []),
+      cardsBefore: before ? Number(before) : undefined,
+      cardsAfter: after ? Number(after) : undefined,
+      siteUrl,
+    },
+  );
   if (!note) {
     console.error("[ntfy] nothing changed — not sending");
     return;

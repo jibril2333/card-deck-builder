@@ -2508,13 +2508,18 @@
           },
           "has_more": {
             "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "items",
           "page",
           "page_size",
-          "has_more"
+          "has_more",
+          "total"
         ],
         "additionalProperties": false
       },

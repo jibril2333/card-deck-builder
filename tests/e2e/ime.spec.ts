@@ -39,7 +39,7 @@ async function compose(
 
 test("card search doesn't fire on the romaji mid-composition", async ({ page }) => {
   await page.goto("/digimon");
-  const box = 'input[name="q"]';
+  const box = "#q";
   await page.locator(box).waitFor();
 
   // Record EVERY search, not just the last one. Asserting on the final URL

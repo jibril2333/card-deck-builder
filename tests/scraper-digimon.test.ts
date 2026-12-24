@@ -56,6 +56,17 @@ describe("parseCardBlock", () => {
     return parseCardBlock($, block);
   }
 
+  it("reads a block with no words in it as no block", () => {
+    // How the EN site prints an empty inherited effect: "-" on EX6/EX8, the
+    // katakana long-vowel mark on BT26. Stored, 53 cards showed a 进化元效果
+    // reading "-". And once a bare "6", as ST22-TOKEN02's [Link Effect].
+    for (const dash of ["-", "\u30FC", " － ", "6"]) {
+      const c = parseFirst(FIXTURE_DIGIMON_BASE.replace("+1000 DP.", dash));
+      expect(c!.inherited_effect, JSON.stringify(dash)).toBeNull();
+      expect(c!.main_effect).toBe("When this Digimon attacks,\ndraw 1.");
+    }
+  });
+
   it("parses a normal Digimon card end-to-end", () => {
     const c = parseFirst(FIXTURE_DIGIMON_BASE);
     expect(c).not.toBeNull();
@@ -225,29 +236,97 @@ describe("mergePrintings", () => {
     return { ...parseCardBlock($, $(".popupCol").get(0)!)!, ...o };
   };
 
-  it("fills a field the base printing left empty from a parallel", () => {
-    // The official site contradicts itself between printings of one card, so
-    // taking the base print wholesale can drop text that a parallel has.
-    const merged = mergePrintings([
-      base({ image_url: "x/BT25-001.png", security_effect: null }),
-      base({ image_url: "x/BT25-001_P1.png", security_effect: "[Security] Do a thing." }),
-    ]);
-    expect(merged.security_effect).toBe("[Security] Do a thing.");
+  it("JP: fills an effect block the base printing left empty from a parallel", () => {
+    // BT20-101 prints its Overflow rule only on a parallel.
+    const merged = mergePrintings(
+      [
+        base({ image_url: "x/BT20-101.png", special_rule: null }),
+        base({ image_url: "x/BT20-101_P3.png", special_rule: "≪オーバーフロー《-4》≫" }),
+      ],
+      "ja",
+    );
+    expect(merged.special_rule).toBe("≪オーバーフロー《-4》≫");
     // …without giving up the base printing's identity.
-    expect(merged.image_url).toBe("x/BT25-001.png");
+    expect(merged.image_url).toBe("x/BT20-101.png");
+  });
+
+  it("EN: takes effect blocks from the base printing only", () => {
+    // BT2-066's P2–P4 carry an [Inherited Effect] the card does not have, and
+    // BT19-019's P1 repeats the inherited effect as a security effect.
+    const merged = mergePrintings(
+      [
+        base({ image_url: "x/BT2-066.png", inherited_effect: null, security_effect: null }),
+        base({ image_url: "x/BT2-066_P2.png", inherited_effect: "＜Blocker＞＜De-Digivolve＞" }),
+        base({ image_url: "x/BT2-066_P3.png", security_effect: "[Your Turn] +1000 DP." }),
+      ],
+      "en",
+    );
+    expect(merged.inherited_effect).toBeNull();
+    expect(merged.security_effect).toBeNull();
+  });
+
+  it("EN: still fills what is not an effect block from a parallel", () => {
+    // BT9-109's base printing leaves its trait out.
+    const merged = mergePrintings(
+      [
+        base({ image_url: "x/BT9-109.png", digi_types: null }),
+        base({ image_url: "x/BT9-109_P1.png", digi_types: "X Antibody" }),
+      ],
+      "en",
+    );
+    expect(merged.digi_types).toBe("X Antibody");
+  });
+
+  it("EN: a Lv.2 Digi-Egg's lone [Effect] is its inherited effect", () => {
+    // BT5-001: the EN site labels it [Effect]; the printed card and the JP
+    // site have it in the inherited box.
+    const text = "[When Attacking][Once Per Turn] If this Digimon has [Greymon] in its name, ＜Draw 1＞.";
+    const egg = { card_type: "Digi-Egg", level: 2, main_effect: text, inherited_effect: null };
+    const en = mergePrintings([base(egg)], "en");
+    expect(en.inherited_effect).toBe(text);
+    expect(en.main_effect).toBeNull();
+    // The JP site labels its own blocks correctly; its reading is left alone.
+    expect(mergePrintings([base(egg)], "ja").main_effect).toBe(text);
+  });
+
+  it("EN: leaves Digi-Eggs that really have a main effect alone", () => {
+    // EX2-007 has no level; EX9-005 is Lv.2 with both blocks.
+    const ex2 = mergePrintings(
+      [base({ card_type: "Digi-Egg", level: null, main_effect: "[All Turns] …", inherited_effect: null })],
+      "en",
+    );
+    expect(ex2.main_effect).toBe("[All Turns] …");
+    const ex9 = mergePrintings(
+      [base({ card_type: "Digi-Egg", level: 2, main_effect: "[Breeding] …", inherited_effect: "[Your Turn] …" })],
+      "en",
+    );
+    expect(ex9.main_effect).toBe("[Breeding] …");
+    expect(ex9.inherited_effect).toBe("[Your Turn] …");
+  });
+
+  it("EN: drops the main effects the site invents for P-059…061", () => {
+    const merged = mergePrintings(
+      [base({ code: "P-059", main_effect: "[When Digivolving] Trash the top 3 cards …", inherited_effect: "[Your Turn] …" })],
+      "en",
+    );
+    expect(merged.main_effect).toBeNull();
+    expect(merged.inherited_effect).toBe("[Your Turn] …");
   });
 
   it("moves a Digi-Egg's impossible security effect to the inherited slot", () => {
     // A Digi-Egg lives in the egg deck and never enters the security stack, so
     // a [Security Effect] on one is the inherited effect wearing a wrong label
     // — which is exactly what P-148's and P-149's base printings carry.
-    const merged = mergePrintings([
-      base({
-        card_type: "Digi-Egg",
-        security_effect: "[When Attacking] ＜Draw 1＞.",
-        inherited_effect: null,
-      }),
-    ]);
+    const merged = mergePrintings(
+      [
+        base({
+          card_type: "Digi-Egg",
+          security_effect: "[When Attacking] ＜Draw 1＞.",
+          inherited_effect: null,
+        }),
+      ],
+      "en",
+    );
     expect(merged.security_effect).toBeNull();
     expect(merged.inherited_effect).toBe("[When Attacking] ＜Draw 1＞.");
   });

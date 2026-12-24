@@ -22,13 +22,28 @@ export type NtfyConfig = {
   topic: string;
   /** Publish token (`tk_…`). Stored as given; never sent back to the browser. */
   token: string;
+  /** Also push when a card a starred deck is short of gets cheaper. */
+  priceDrops: boolean;
+  /** How many yen cheaper it has to be. */
+  priceDropMin: number;
+  /**
+   * What a tap opens: the address people reach this site at. Only a browser
+   * knows it, which is why it is a setting. Empty = notifications carry no
+   * link; absent = never set, and the panel offers the address it is open at.
+   */
+  siteUrl?: string;
 };
+
+/** Most of the cards a deck is short of cost under ¥100. */
+const DEFAULT_PRICE_DROP_MIN = 20;
 
 export const EMPTY_NTFY: NtfyConfig = {
   enabled: false,
   url: "",
   topic: "",
   token: "",
+  priceDrops: true,
+  priceDropMin: DEFAULT_PRICE_DROP_MIN,
 };
 
 /** True once there's enough here to actually send something. */
@@ -37,6 +52,17 @@ export function ntfyReady(c: NtfyConfig): boolean {
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+const withScheme = (s: string): string =>
+  /^https?:\/\//i.test(s) ? s : `https://${s}`;
+
+/** Whole yen, one or more; anything else is the default. */
+function yen(v: unknown): number {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 1
+    ? Math.round(n)
+    : DEFAULT_PRICE_DROP_MIN;
+}
 
 /**
  * Coerce whatever's in the file (or the request body) into a config.
@@ -52,7 +78,7 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
   let topic = str(o.topic).replace(/^\/+|\/+$/g, "");
 
   if (url !== "") {
-    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+    url = withScheme(url);
     try {
       const u = new URL(url);
       const path = u.pathname.replace(/^\/+|\/+$/g, "");
@@ -66,11 +92,22 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
     }
   }
 
+  let siteUrl = o.siteUrl === undefined ? undefined : str(o.siteUrl);
+  if (siteUrl) {
+    siteUrl = withScheme(siteUrl);
+    // Left as typed when it is no address at all; the route refuses it.
+    if (URL.canParse(siteUrl)) siteUrl = new URL(siteUrl).origin;
+  }
+
   return {
     enabled: o.enabled === undefined ? url !== "" : Boolean(o.enabled),
     url,
     topic,
     token: str(o.token),
+    // Absent in a file saved before this existed: on, like the rest.
+    priceDrops: o.priceDrops === undefined ? true : Boolean(o.priceDrops),
+    priceDropMin: yen(o.priceDropMin),
+    siteUrl,
   };
 }
 

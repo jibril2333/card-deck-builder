@@ -104,6 +104,38 @@ export async function verifyPassword(
   };
 }
 
+/**
+ * Give an account a new password and sign it out everywhere, except in the
+ * session named by `keepSession`. A password is changed because the old one
+ * may be known to someone else, so what it opened must not stay open.
+ */
+export async function setPassword(
+  userId: string,
+  password: string,
+  keepSession: string | null,
+): Promise<void> {
+  const password_hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const db = authDb();
+  db.transaction(() => {
+    db.prepare(`UPDATE user.users SET password_hash = ? WHERE id = ?`).run(
+      password_hash,
+      userId,
+    );
+    db.prepare(
+      `DELETE FROM user.sessions WHERE user_id = ? AND id IS NOT ?`,
+    ).run(userId, keepSession);
+  }).immediate();
+}
+
+/** For an account nobody can get into: a random password, shown once. */
+export async function resetPassword(email: string): Promise<string | null> {
+  const user = await findUserByEmail(email);
+  if (!user) return null;
+  const password = crypto.randomBytes(12).toString("base64url");
+  await setPassword(user.id, password, null);
+  return password;
+}
+
 // ────────────────────────────────────────────────────────────────────────
 // Sessions
 // ────────────────────────────────────────────────────────────────────────
@@ -136,6 +168,18 @@ export function findSession(token: string): Session | null {
     return null;
   }
   return row;
+}
+
+/** How far behind an expiry may fall, so that not every request is a write. */
+const RENEW_AFTER_MS = 60 * 60 * 1000;
+
+/** Start the session's 30 days over. One ended in the meantime stays ended. */
+export function renewSession(session: Session): void {
+  const expires = Date.now() + SESSION_TTL_MS;
+  if (expires - new Date(session.expires_at).getTime() < RENEW_AFTER_MS) return;
+  authDb()
+    .prepare(`UPDATE user.sessions SET expires_at = ? WHERE id = ?`)
+    .run(new Date(expires).toISOString(), session.id);
 }
 
 /** Whether the account row itself carries the admin flag — see auth/admin. */

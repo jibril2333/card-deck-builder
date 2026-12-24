@@ -34,7 +34,7 @@ test("an import says what it couldn't place, and forgets it when told", async ({
   // A 9-card deck is also short of 50 — same bar, same glance.
   await expect(bar(page)).toContainText("主卡组");
 
-  await bar(page).getByRole("button", { name: "知道了" }).click();
+  await bar(page).getByRole("button", { name: "关闭" }).click();
   await expect(bar(page)).not.toContainText("ZZ9-999");
   await page.reload();
   await expect(bar(page)).not.toContainText("ZZ9-999");

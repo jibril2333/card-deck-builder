@@ -11,6 +11,7 @@ import {
   OwnershipError,
 } from "./deck-shared";
 import { buildSearchQuery, type DigimonFilters } from "./card-search";
+import { dayOfTimestamp } from "./price-history";
 import { keywordBase, NON_KEYWORDS } from "@/lib/keyword-derive";
 import type { CardTranslation } from "./translations-ddl";
 import type { CardRuling } from "./rulings-ddl";
@@ -42,6 +43,46 @@ export function searchCards(filters: DigimonFilters = {}): {
   const total = (db().prepare(plan.countSql).get(plan.params) as { n: number })
     .n;
   return { rows, total };
+}
+
+/**
+ * "New" is added since the library was first filled. The first fill is every
+ * card there was, so whatever came within a day of the oldest row is not.
+ *
+ * From `imported_at`, not from `refresh_changes`: a run that fails writes no
+ * changelog, and the next one compares against a snapshot that already has the
+ * failed run's cards.
+ */
+const IS_NEW = `imported_at >= (SELECT datetime(MIN(imported_at), '+1 day') FROM cards)`;
+const ADDED_ON = `date(imported_at, 'localtime')`;
+
+/** How many new cards arrived on each day, latest first. */
+export function newCardDays(): { day: string; total: number }[] {
+  return db()
+    .prepare(
+      `SELECT ${ADDED_ON} AS day, COUNT(*) AS total FROM cards
+        WHERE ${IS_NEW} GROUP BY day ORDER BY day DESC`,
+    )
+    .all() as { day: string; total: number }[];
+}
+
+/** The new cards themselves, latest day first and by number within a day. */
+export function listNewCards(opts: {
+  art_lang: string;
+  limit: number;
+  offset: number;
+}): (DigimonSearchRow & { added_on: string })[] {
+  return db()
+    .prepare(
+      `SELECT *, '' AS variant, image_url AS display_image,
+              ${ADDED_ON} AS added_on,
+              (SELECT COUNT(*) FROM card_images
+                WHERE card_images.code = cards.code
+                  AND card_images.lang = @art_lang) AS variant_count
+         FROM cards WHERE ${IS_NEW}
+        ORDER BY added_on DESC, code LIMIT @limit OFFSET @offset`,
+    )
+    .all(opts) as (DigimonSearchRow & { added_on: string })[];
 }
 
 export function getCardByCode(code: string): DigimonCard | undefined {
@@ -410,7 +451,7 @@ export function updateDeckMeta(
     accent_color2?: string | null;
     /** Pack code from `card_sets`, or null to clear. See lib/deck-version. */
     version?: string | null;
-    /** Only ever set to null, by the 知道了 button on the info bar. */
+    /** Only ever set to null, by the 关闭 button on the info bar. */
     import_report?: string | null;
   },
 ): void {
@@ -741,6 +782,50 @@ export function getExternalPrices(
   );
 }
 
+/** One shop's price for one printing, from the day it took effect. */
+type PricePoint = {
+  source: string;
+  variant_type: "base" | "parallel";
+  day: string;
+  price_yen: number;
+  in_stock: boolean;
+};
+
+type PriceHistory = {
+  points: PricePoint[];
+  /** `${source}|${variant_type}` → the last day that quote was seen. */
+  seen: Map<string, string>;
+};
+
+/** Everything recorded for one card, oldest first. See `price-history.ts`. */
+export function getPriceHistory(cardId: string): PriceHistory {
+  const points = db()
+    .prepare(
+      `SELECT source, variant_type, day, price_yen, in_stock
+         FROM price_history WHERE card_id = ? ORDER BY day`,
+    )
+    .all(cardId) as (Omit<PricePoint, "in_stock"> & { in_stock: number })[];
+  const seen = db()
+    .prepare(
+      `SELECT source, variant_type, fetched_at FROM external_prices
+        WHERE card_id = ?`,
+    )
+    .all(cardId) as {
+    source: string;
+    variant_type: string;
+    fetched_at: string;
+  }[];
+  return {
+    points: points.map((p) => ({ ...p, in_stock: p.in_stock === 1 })),
+    seen: new Map(
+      seen.map((s) => [
+        `${s.source}|${s.variant_type}`,
+        dayOfTimestamp(s.fetched_at),
+      ]),
+    ),
+  };
+}
+
 /**
  * Main-deck and egg-deck counts for many decks at once.
  *
@@ -831,8 +916,7 @@ export type RefreshRun = {
 /**
  * Recent refreshes and what each one changed.
  *
- * Written by `scripts/diff-refresh.ts` into the work copy just before the swap,
- * so a run's rows land together with the data they describe.
+ * Written by `scripts/diff-refresh.ts` at the end of a run that succeeded.
  */
 /**
  * Every pack, newest first — the vocabulary for `decks.version`.

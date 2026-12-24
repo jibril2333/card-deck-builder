@@ -1,5 +1,6 @@
 import { getCurrentUser } from "./session";
 import { isAdminAccount } from "./repo";
+import { adminEmails } from "./admin-emails";
 
 /**
  * Whether the signed-in user may run privileged maintenance (right now: the
@@ -19,13 +20,6 @@ import { isAdminAccount } from "./repo";
  * Still fails CLOSED: no allowlist and no flag means nobody is an admin, so a
  * misconfiguration hides the buttons rather than exposing them.
  */
-function adminEmails(): string[] {
-  return (process.env.CDB_ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-}
-
 export async function isAdmin(): Promise<boolean> {
   const me = await getCurrentUser();
   if (!me?.email) return false;

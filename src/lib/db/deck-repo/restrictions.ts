@@ -165,7 +165,7 @@ export function createRestrictions(db: DbFn) {
    * `clampQuantityToRestriction` is this function's `.allowed`, and the two
    * must never diverge — the website silently writes the clamped number,
    * while the native API has to tell the reader WHY the number it asked for
-   * is not the number it got (「限 1 张,已保留 1 张」). One implementation,
+   * is not the number it got. One implementation,
    * two readings of the same result.
    */
   function explainQuantityCap(
