@@ -141,13 +141,8 @@ body {
  *
  * The three repeating gradients are at deliberately unrelated angles so their
  * intersections read as irregular shards rather than a plaid. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image:
+html {
+  --backdrop:
     repeating-linear-gradient(
       66deg,
       transparent 0 78px,
@@ -175,18 +170,65 @@ body::before {
       transparent 0 calc(100% - 1px),
       color-mix(in oklch, var(--color-accent) 26%, transparent) calc(100% - 1px)
     );
-  background-size:
+  --backdrop-size:
     auto,
     auto,
     auto,
     54px 54px,
     54px 54px;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--backdrop);
+  background-size: var(--backdrop-size);
   mask-image: linear-gradient(
     #000 0%,
     #000 55%,
     color-mix(in srgb, #000 45%, transparent) 100%
   );
   opacity: 0.7;
+}
+
+/* On an iPhone the backdrop is the page's own background instead, and scrolls
+   with it. Safari there cuts off anything fixed or sticky above its address
+   bar, yet shows the page around and below that bar, so the pattern stopped
+   98px short of the edge of a folded Duo. Only the canvas is painted that far
+   down, and `background-attachment: fixed` does nothing on iOS.
+
+   The layer of page colour over it stands in for `opacity: 0.7`. There is no
+   fade towards the bottom of the screen: a scrolling pattern cannot have one,
+   and cards and panels cover this one instead of showing it through. The
+   @supports is true on iOS and iPadOS only. */
+@supports (-webkit-touch-callout: none) {
+  html {
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--color-bg) 30%, transparent) 0 100%
+      ),
+      var(--backdrop);
+    /* The root element is one screen tall, so `auto` would start the three
+       slanted layers over at every screenful, with a visible cut. A tile as
+       tall as a layer's own vertical period (length / cos angle) meets the
+       next one exactly. */
+    background-size:
+      auto,
+      100% calc(190px / cos(66deg)),
+      100% calc(260px / cos(34deg)),
+      100% calc(620px / cos(14deg)),
+      54px 54px,
+      54px 54px;
+  }
+  body {
+    background: none;
+  }
+  body::before {
+    content: none;
+  }
 }
 
 * {
