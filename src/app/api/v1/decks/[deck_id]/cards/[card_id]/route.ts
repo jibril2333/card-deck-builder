@@ -58,7 +58,7 @@ function count(value: unknown, name: string): number {
  */
 function requireInDeck(deckId: string, cardId: string): void {
   if (digimon.getDeckCardCounts(deckId, cardId).quantity <= 0) {
-    throw notFound("卡组中没有这张卡。");
+    throw notFound((m) => m.api.notInDeck);
   }
 }
 
@@ -86,21 +86,27 @@ export const PUT = api<{ deck_id: string; card_id: string }>(
     ) {
       throw new ApiError("INVALID_INPUT", "purchased_delta 只能是 1 或 -1。");
     }
-    if (!digimon.getCardById(cardId)) throw notFound("卡牌不存在。");
+    if (!digimon.getCardById(cardId)) throw notFound((m) => m.api.noCard);
 
+    const langs = langPair(new URL(req.url));
     return json(
       writeDeck({
         deckId,
         meId: user.id,
         expectedRevision: revision,
-        langs: langPair(new URL(req.url)),
+        langs,
         apply: () => {
           const adjustments: Adjustment[] = [];
           if (command === "quantity") {
             const wanted = count(body.quantity, "quantity");
             // Asked before the write: afterwards the deck already holds the
             // clamped number, and the cap would read as satisfied.
-            const clamp = quantityAdjustment(deckId, cardId, wanted);
+            const clamp = quantityAdjustment(
+              deckId,
+              cardId,
+              wanted,
+              langs.lang,
+            );
             if (clamp) adjustments.push(clamp);
             deckWrite.setCardQuantity(user.id, deckId, cardId, wanted);
           } else if (command === "purchased") {
@@ -112,7 +118,12 @@ export const PUT = api<{ deck_id: string; card_id: string }>(
               cardId,
               wanted,
             );
-            const capped = purchasedAdjustment(cardId, wanted, r.owned);
+            const capped = purchasedAdjustment(
+              cardId,
+              wanted,
+              r.owned,
+              langs.lang,
+            );
             if (capped) adjustments.push(capped);
           } else {
             requireInDeck(deckId, cardId);
@@ -128,6 +139,7 @@ export const PUT = api<{ deck_id: string; card_id: string }>(
               cardId,
               Math.max(0, before + delta),
               r.owned,
+              langs.lang,
             );
             if (capped) adjustments.push(capped);
           }

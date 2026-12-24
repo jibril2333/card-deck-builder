@@ -17,7 +17,7 @@ const MAX_COPIES = 999;
 
 function cardOf(id: string) {
   const card = digimon.getCardById(id);
-  if (!card) throw notFound("卡牌不存在。");
+  if (!card) throw notFound((m) => m.api.noCard);
   return card;
 }
 

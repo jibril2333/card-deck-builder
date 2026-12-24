@@ -299,17 +299,32 @@ function owner(
  */
 function issuesFrom(
   raw: ReturnType<typeof digimon.deckRestrictionIssues>,
+  lang: CardLang,
 ): Issue[] {
+  const m = MESSAGES[lang].api;
+  const names = digimon.getDisplayTranslations(
+    raw.flatMap((i) => (i.kind === "pair" ? [i.code, i.with_code] : [i.code])),
+    lang,
+  );
+  const name = (code: string, printed: string) =>
+    names.get(code)?.name ?? printed;
   return raw.map((i) =>
     i.kind === "over_limit"
       ? {
           code: "OVER_LIMIT",
-          message: `${i.name} 限 ${i.max_count} 张,当前 ${i.quantity} 张`,
+          message: m.overLimit(
+            name(i.code, i.name),
+            i.max_count,
+            i.quantity,
+          ),
           card_ids: [i.card_id],
         }
       : {
           code: "BANNED_PAIR",
-          message: `${i.name} 与 ${i.with_name} 不能同时加入`,
+          message: m.bannedPair(
+            name(i.code, i.name),
+            name(i.with_code, i.with_name),
+          ),
           card_ids: [i.card_id],
         },
   );
@@ -354,7 +369,7 @@ function importIssues(raw: string | null, lang: CardLang): Issue[] {
 }
 
 /** Deck-list rows. One pass over every deck the caller may read. */
-export function deckSummaries(meId: string): DeckSummary[] {
+export function deckSummaries(meId: string, lang: CardLang): DeckSummary[] {
   const decks = digimon.listDecksWithCover(meId) as unknown as DeckRow[];
   const ids = decks.map((d) => d.id);
   const counts = digimon.deckMainEggCounts(ids);
@@ -374,7 +389,7 @@ export function deckSummaries(meId: string): DeckSummary[] {
       main_count: c.main,
       egg_count: c.egg,
       missing_count: missing.get(d.id) ?? 0,
-      issues: issuesFrom(issues.get(d.id) ?? []),
+      issues: issuesFrom(issues.get(d.id) ?? [], lang),
     };
   });
 }
@@ -476,7 +491,7 @@ export function deckDetail(
     main_count: mainCount,
     egg_count: eggCount,
     missing_count: missingTotal,
-    issues: issuesFrom(digimon.deckRestrictionIssues(deckId)),
+    issues: issuesFrom(digimon.deckRestrictionIssues(deckId), langs.lang),
   };
 
   return {

@@ -41,10 +41,12 @@
  * instead of a number that quietly changed.
  */
 
+import type { CardLang } from "@/lib/card-lang";
 import { backupBeforeWrite } from "@/lib/db/connection";
 import { getDB } from "@/lib/db/connection";
 import { deckRevision } from "@/lib/deck-revision";
 import * as digimon from "@/lib/db/digimon";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { ApiError, forbidden, notFound } from "./errors";
 import {
   deckDetail,
@@ -83,18 +85,18 @@ export function writeDeck(opts: {
 
   const adjustments = getDB("digimon").transaction((): Adjustment[] => {
     const deck = digimon.getDeck(deckId);
-    if (!deck) throw notFound("卡组不存在。");
+    if (!deck) throw notFound((m) => m.api.noDeck);
     // A friend may read this deck. Writing it is 403 whoever asks, and the
     // same 403 covers "no such deck of yours" — see handler.ts.
     if (deck.user_id !== meId) throw forbidden();
 
     if (expectedRevision !== null) {
       const state = digimon.deckRevisionState(deckId);
-      if (!state) throw notFound("卡组不存在。");
+      if (!state) throw notFound((m) => m.api.noDeck);
       if (deckRevision(state) !== expectedRevision) {
         throw new ApiError(
           "REVISION_CONFLICT",
-          "卡组已在其他设备上改动,请刷新后重试。",
+          (m) => m.api.changedElsewhere,
         );
       }
     }
@@ -103,7 +105,7 @@ export function writeDeck(opts: {
   }).immediate();
 
   const after = deckDetail(deckId, meId, langs, adjustments);
-  if (!after) throw notFound("卡组不存在。");
+  if (!after) throw notFound((m) => m.api.noDeck);
   return after;
 }
 
@@ -175,23 +177,24 @@ export function quantityAdjustment(
   deckId: string,
   cardId: string,
   requested: number,
+  lang: CardLang,
 ): Adjustment | null {
+  const m = MESSAGES[lang].api;
   const cap = digimon.explainQuantityCap(deckId, cardId, requested);
   if (cap.reason === null || cap.allowed === requested) return null;
   const message =
     cap.reason === "banned_pair"
-      ? (() => {
-          const other = cap.conflictsWith
-            .map((id) => digimon.getCardById(id)?.name)
-            .filter(Boolean)
-            .join("、");
-          return other
-            ? `与 ${other} 不能同时加入,未加入`
-            : "与卡组中的其他卡不能同时加入,未加入";
-        })()
+      ? m.pairRefused(
+          digimon
+            .overlayDisplay(
+              cap.conflictsWith.flatMap((id) => digimon.getCardById(id) ?? []),
+              lang,
+            )
+            .map((c) => c.name),
+        )
       : cap.reason === "banned"
-        ? "这张卡在禁止卡表上,未加入"
-        : `限 ${cap.cap} 张,已保留 ${cap.allowed} 张`;
+        ? m.bannedRefused
+        : m.capped(cap.cap, cap.allowed);
   return {
     code: cap.reason === "banned_pair" ? "BANNED_PAIR" : "COPY_LIMIT",
     message,
@@ -206,13 +209,14 @@ export function purchasedAdjustment(
   cardId: string,
   requested: number,
   actual: number,
+  lang: CardLang,
 ): Adjustment | null {
   if (requested === actual) return null;
   return {
     code: "HELD_CAPPED",
     // The cap is what the pool needs: holding more copies than any member
     // deck runs is not something this app records.
-    message: `最多记录 ${actual} 张`,
+    message: MESSAGES[lang].api.heldCapped(actual),
     card_id: cardId,
     requested,
     actual,

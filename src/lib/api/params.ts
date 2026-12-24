@@ -35,6 +35,12 @@ export function langPair(url: URL): LangPair {
   };
 }
 
+/** The language to refuse a request in, which may be refused for its `lang`. */
+export function errorLang(req: Request): CardLang {
+  const raw = new URL(req.url).searchParams.get("lang");
+  return LANGS.find((l) => l === raw) ?? "zh";
+}
+
 export function intParam(
   url: URL,
   name: string,

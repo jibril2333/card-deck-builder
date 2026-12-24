@@ -25,6 +25,6 @@ export const dynamic = "force-dynamic";
 export const GET = api<{ card_id: string }>(async (req, { params }) => {
   await requireCaller(req);
   const card = digimon.getCardById(params.card_id);
-  if (!card) throw notFound("卡牌不存在。");
+  if (!card) throw notFound((m) => m.api.noCard);
   return json(cardDetail(card, langPair(new URL(req.url))));
 });

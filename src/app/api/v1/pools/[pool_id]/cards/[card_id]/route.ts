@@ -24,7 +24,7 @@ export const PUT = api<{ pool_id: string; card_id: string }>(
     }
     const members = digimon.groupMemberDeckIds(id);
     if (digimon.maxNeedForCard(members, params.card_id) === 0) {
-      throw notFound("卡池中没有这张卡。");
+      throw notFound((m) => m.api.notInPool);
     }
     backupBeforeWrite("digimon");
     deckWrite.setPoolCardOwned(id, params.card_id, owned as number);

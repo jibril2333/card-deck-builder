@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 export const GET = api<{ deck_id: string }>(async (req, { params }) => {
   await requireCaller(req);
   const deck = digimon.getDeck(params.deck_id);
-  if (!deck) throw notFound("卡组不存在。");
+  if (!deck) throw notFound((m) => m.api.noDeck);
   return text(
     exportDeckText(
       digimon.getDeckCards(params.deck_id).map((c) => ({

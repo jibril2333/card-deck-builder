@@ -36,7 +36,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = api(async (req) => {
   const { user } = await requireCaller(req);
-  return json({ items: deckSummaries(user.id) });
+  return json({ items: deckSummaries(user.id, langPair(new URL(req.url)).lang) });
 });
 
 export const POST = api(async (req) => {
@@ -47,11 +47,11 @@ export const POST = api(async (req) => {
   const id = clientRequestId(body);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 100) {
-    throw new ApiError("INVALID_INPUT", "卡组名为 1 到 100 个字符。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.deckName);
   }
   const notes = typeof body.notes === "string" ? body.notes : "";
   if (notes.length > 10_000) {
-    throw new ApiError("INVALID_INPUT", "备注过长。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.notesTooLong);
   }
 
   backupBeforeWrite("digimon");
@@ -60,6 +60,6 @@ export const POST = api(async (req) => {
   });
 
   const detail = deckDetail(id, user.id, langs);
-  if (!detail) throw notFound("卡组不存在。");
+  if (!detail) throw notFound((m) => m.api.noDeck);
   return json(detail, { status: created ? 201 : 200 });
 });

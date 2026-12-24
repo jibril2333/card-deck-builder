@@ -22,7 +22,9 @@
 
 import crypto from "node:crypto";
 import { DeckLockedError, OwnershipError } from "@/lib/db/deck-shared";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { ApiError, statusFor, type ApiErrorCode } from "./errors";
+import { errorLang } from "./params";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
@@ -84,26 +86,24 @@ export function api<P = Record<string, never>>(
       const res = await handler(req, { params, requestId });
       return res;
     } catch (err) {
+      const lang = errorLang(req);
+      const m = MESSAGES[lang].api;
       if (err instanceof ApiError) {
-        const res = errorBody(err.code, err.message, requestId);
+        const res = errorBody(err.code, err.say(lang), requestId);
         for (const [k, v] of Object.entries(err.headers)) res.headers.set(k, v);
         return res;
       }
       if (err instanceof DeckLockedError) {
-        return errorBody(
-          "DECK_LOCKED",
-          "卡组已锁定,解锁后才能修改。",
-          requestId,
-        );
+        return errorBody("DECK_LOCKED", m.deckLocked, requestId);
       }
       if (err instanceof OwnershipError) {
         // "Not yours" and "does not exist" arrive as the same repo error, and
         // they stay merged here: telling an unauthorized caller which of the
         // two it was is how a deck id becomes an oracle.
-        return errorBody("FORBIDDEN", "只能修改自己的卡组。", requestId);
+        return errorBody("FORBIDDEN", m.ownDecksOnly, requestId);
       }
       console.error(`[api] ${requestId}`, err);
-      return errorBody("SERVER_ERROR", "服务器出错,请稍后重试。", requestId);
+      return errorBody("SERVER_ERROR", m.serverError, requestId);
     }
   };
 }

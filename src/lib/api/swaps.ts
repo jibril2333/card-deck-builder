@@ -25,8 +25,8 @@ export function requireOwnDeck(
   { toEdit }: { toEdit: boolean },
 ): void {
   const deck = digimon.getDeck(deckId);
-  if (!deck) throw notFound("卡组不存在。");
-  if (deck.user_id !== meId) throw forbidden("只能查看自己卡组的调整备忘。");
+  if (!deck) throw notFound((m) => m.api.noDeck);
+  if (deck.user_id !== meId) throw forbidden((m) => m.api.ownNotesOnly);
   if (toEdit && deck.locked) throw new DeckLockedError(deckId);
 }
 

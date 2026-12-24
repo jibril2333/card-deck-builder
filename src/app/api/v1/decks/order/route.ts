@@ -4,6 +4,7 @@ import { requireCaller } from "@/lib/api/auth";
 import { deckSummaries } from "@/lib/api/dto";
 import { ApiError } from "@/lib/api/errors";
 import { api, json, readJson } from "@/lib/api/handler";
+import { langPair } from "@/lib/api/params";
 import { backupBeforeWrite } from "@/lib/db/connection";
 import * as digimon from "@/lib/db/digimon";
 
@@ -22,5 +23,5 @@ export const PUT = api(async (req) => {
   }
   backupBeforeWrite("digimon");
   digimon.reorderDecks(user.id, ids);
-  return json({ items: deckSummaries(user.id) });
+  return json({ items: deckSummaries(user.id, langPair(new URL(req.url)).lang) });
 });

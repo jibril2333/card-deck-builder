@@ -44,7 +44,7 @@ export type Caller = { user: User; token: string };
  */
 export async function requireCaller(req: Request): Promise<Caller> {
   const token = bearerToken(req);
-  if (!token) throw unauthenticated("请先登录。");
+  if (!token) throw unauthenticated((m) => m.api.loginFirst);
   const session = findSession(token);
   if (!session) throw unauthenticated();
   try {
@@ -61,6 +61,6 @@ export async function requireCaller(req: Request): Promise<Caller> {
 /** The caller, who may run the site's maintenance — see `auth/admin`. */
 export async function requireAdmin(req: Request): Promise<Caller> {
   const caller = await requireCaller(req);
-  if (!isAdminUser(caller.user)) throw forbidden("仅管理员可用。");
+  if (!isAdminUser(caller.user)) throw forbidden((m) => m.api.adminOnly);
   return caller;
 }

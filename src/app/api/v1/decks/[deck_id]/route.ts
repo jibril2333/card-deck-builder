@@ -14,7 +14,7 @@
 import { requireCaller } from "@/lib/api/auth";
 import { expectedRevision, writeDeck } from "@/lib/api/decks";
 import { deckDetail } from "@/lib/api/dto";
-import { ApiError, forbidden, notFound } from "@/lib/api/errors";
+import { ApiError, forbidden, notFound, type Words } from "@/lib/api/errors";
 import { api, json, noContent, readJson } from "@/lib/api/handler";
 import { langPair } from "@/lib/api/params";
 import { backupBeforeWrite } from "@/lib/db/connection";
@@ -29,7 +29,7 @@ export const GET = api<{ deck_id: string }>(async (req, { params }) => {
     user.id,
     langPair(new URL(req.url)),
   );
-  if (!detail) throw notFound("卡组不存在。");
+  if (!detail) throw notFound((m) => m.api.noDeck);
   return json(detail);
 });
 
@@ -52,13 +52,13 @@ export const PATCH = api<{ deck_id: string }>(async (req, { params }) => {
         ) {
           // Not an ownership problem and not a validation one: the deck is
           // yours and the field is fine, but you closed it.
-          throw new ApiError("DECK_LOCKED", "卡组已锁定,解锁后才能修改。");
+          throw new ApiError("DECK_LOCKED", (m) => m.api.deckLocked);
         }
         const { cover, accents } = patch;
         if (cover?.card_id) {
           const { quantity } = digimon.getDeckCardCounts(deckId, cover.card_id);
           if (quantity === 0) {
-            throw new ApiError("INVALID_INPUT", "封面必须是卡组中的卡。");
+            throw new ApiError("INVALID_INPUT", (m) => m.api.coverNotInDeck);
           }
         }
         if (cover !== undefined) {
@@ -101,7 +101,7 @@ export const PATCH = api<{ deck_id: string }>(async (req, { params }) => {
 export const DELETE = api<{ deck_id: string }>(async (req, { params }) => {
   const { user } = await requireCaller(req);
   const deck = digimon.getDeck(params.deck_id);
-  if (!deck) throw notFound("卡组不存在。");
+  if (!deck) throw notFound((m) => m.api.noDeck);
   if (deck.user_id !== user.id) throw forbidden();
   backupBeforeWrite("digimon");
   digimon.deleteDeck(user.id, deck.id);
@@ -127,19 +127,19 @@ type Patch = {
 };
 
 function readPatch(body: Record<string, unknown>): Patch {
-  const bad = (message: string) => new ApiError("INVALID_INPUT", message);
+  const bad = (words: Words) => new ApiError("INVALID_INPUT", words);
   const patch: Patch = {};
 
   const { name, notes, version, cover } = body;
   if (name !== undefined) {
     if (typeof name !== "string" || !name.trim() || name.length > 100) {
-      throw bad("卡组名为 1 到 100 个字符。");
+      throw bad((m) => m.api.deckName);
     }
     patch.name = name.trim();
   }
   if (notes !== undefined) {
     if (typeof notes !== "string" || notes.length > 10_000) {
-      throw bad("备注必须是 10000 字以内的字符串。");
+      throw bad((m) => m.api.notesTooLong);
     }
     patch.notes = notes;
   }

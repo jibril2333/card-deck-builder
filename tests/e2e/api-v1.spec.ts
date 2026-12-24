@@ -133,6 +133,20 @@ test("every unauthenticated shape is distinguishable", async ({ request }) => {
   expect((await wrong.json()).error.code).toBe("INVALID_CREDENTIALS");
 });
 
+test("a refusal is worded in the language of the request", async ({
+  request,
+}) => {
+  const said = async (query: string) => {
+    const res = await request.get(`/api/v1/decks${query}`);
+    return (await res.json()).error.message;
+  };
+  expect(await said("")).toBe("请先登录。");
+  expect(await said("?lang=ja")).toBe("ログインしてください。");
+  expect(await said("?lang=en")).toBe("Log in first.");
+  // One that is not spoken here is refused in the default.
+  expect(await said("?lang=ko")).toBe("请先登录。");
+});
+
 test("login, read the session, log out — and the other session survives", async ({
   request,
 }) => {
@@ -458,6 +472,12 @@ test("cards in and out of a deck, with the clamp explained", async ({
   expect(clamp.requested).toBe(4);
   expect(clamp.actual).toBe(1);
   expect(clamp.message).toContain("限 1 张");
+  const inEnglish = await request.put(`${url}/cards/BT1-086?lang=en`, {
+    headers: auth(token),
+    data: { expected_revision: deck.revision, quantity: 4 },
+  });
+  deck = await inEnglish.json();
+  expect(deck.adjustments[0].message).toBe("Limited to 1; kept 1");
   expect(card(deck, "BT1-086").quantity).toBe(1);
 
   // Held counts, and the missing total that follows from them.

@@ -24,7 +24,7 @@ export const poolSummaries = (meId: string) =>
 
 export function requirePool(meId: string, id: string): Group {
   const group = digimon.getGroup(meId, id);
-  if (!group) throw notFound("卡池不存在。");
+  if (!group) throw notFound((m) => m.api.noPool);
   return group;
 }
 
@@ -56,7 +56,7 @@ export function poolDetail(meId: string, id: string, langs: LangPair) {
 export function poolName(raw: unknown): string {
   const name = typeof raw === "string" ? raw.trim() : "";
   if (!name || name.length > 100) {
-    throw new ApiError("INVALID_INPUT", "卡池名为 1 到 100 个字符。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.poolName);
   }
   return name;
 }

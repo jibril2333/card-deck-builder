@@ -30,7 +30,7 @@ export const POST = api(async (req) => {
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   if (!email || !password) {
-    throw new ApiError("INVALID_INPUT", "请输入邮箱和密码。");
+    throw new ApiError("INVALID_INPUT", (m) => m.auth.credentialsRequired);
   }
 
   // Checked BEFORE the bcrypt compare, as on the website: the point is to
@@ -40,7 +40,7 @@ export const POST = api(async (req) => {
   if (!gate.allowed) {
     throw new ApiError(
       "RATE_LIMITED",
-      `尝试次数过多,请 ${waitMinutes(gate.retryAfterMs)} 分钟后再试。`,
+      (m) => m.auth.tooManyAttempts(waitMinutes(gate.retryAfterMs)),
       { "retry-after": String(Math.ceil(gate.retryAfterMs / 1000)) },
     );
   }
@@ -49,7 +49,7 @@ export const POST = api(async (req) => {
   if (!user) {
     recordFailure(keys);
     // The same sentence whether the account exists or not.
-    throw new ApiError("INVALID_CREDENTIALS", "邮箱或密码不对。");
+    throw new ApiError("INVALID_CREDENTIALS", (m) => m.auth.wrongCredentials);
   }
   recordSuccess(keys);
 

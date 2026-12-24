@@ -3675,7 +3675,23 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "name": "lang",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "ja",
+              "en"
+            ],
+            "default": "zh"
+          }
+        }
+      ]
     },
     "/decks/import": {
       "post": {
@@ -3951,7 +3967,23 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh",
+                "ja",
+                "en"
+              ],
+              "default": "zh"
+            }
+          }
+        ]
       }
     },
     "/decks/missing": {
@@ -8118,7 +8150,8 @@
                 "description": "客户端按 code 分支,不按 HTTP 状态码分支:401 有两个 code,409 有三个。"
               },
               "message": {
-                "type": "string"
+                "type": "string",
+                "description": "可直接展示。所有端点都接受 lang,提示随它变化,默认中文;参数格式错误只有中文。"
               },
               "request_id": {
                 "type": "string",
@@ -8452,7 +8485,7 @@
           "card_ids"
         ],
         "additionalProperties": false,
-        "description": "现行禁限表对这副卡组的意见。只报告,不自动修改卡组。"
+        "description": "现行禁限表对这副卡组的意见。只报告,不自动修改卡组。message 可直接展示,语言随 lang。"
       },
       "DeckSummary": {
         "type": "object",
@@ -8629,7 +8662,7 @@
           "actual"
         ],
         "additionalProperties": false,
-        "description": "服务端与请求不一致的地方。COPY_LIMIT:超过张数上限,已按上限写入;BANNED_PAIR:与卡组中的其他卡禁配,未加入;HELD_CAPPED:已收集数超过共享卡池的需求上限。message 是可直接展示的中文。"
+        "description": "服务端与请求不一致的地方。COPY_LIMIT:超过张数上限,已按上限写入;BANNED_PAIR:与卡组中的其他卡禁配,未加入;HELD_CAPPED:已收集数超过共享卡池的需求上限。message 可直接展示,语言随 lang。"
       },
       "DeckDetail": {
         "type": "object",

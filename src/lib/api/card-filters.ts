@@ -25,7 +25,7 @@ const SORT_VALUES = SORTS.flatMap((s) => [s, `-${s}`] as const);
 export function cardFilters(url: URL, meId: string): DigimonFilters {
   const colors = listParam(url, "color");
   if (colors.length > 2) {
-    throw new ApiError("INVALID_INPUT", "最多同时选择两种颜色。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.twoColors);
   }
   for (const c of colors) {
     if (!COLORS.includes(c)) {

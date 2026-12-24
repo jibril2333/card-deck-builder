@@ -18,7 +18,7 @@ export const PATCH = api<Params>(async (req, { params }) => {
   const { deck_id: deckId, swap_id: id } = params;
   requireOwnDeck(deckId, user.id, { toEdit: true });
   if (!digimon.listDeckAdjustments(deckId).some((s) => s.id === id)) {
-    throw notFound("备忘不存在。");
+    throw notFound((m) => m.api.noNote);
   }
 
   const { quantity, note } = await readJson(req);
@@ -39,7 +39,7 @@ export const PATCH = api<Params>(async (req, { params }) => {
     );
   }
   if (note !== undefined && (typeof note !== "string" || note.length > 500)) {
-    throw new ApiError("INVALID_INPUT", "note 必须是 500 字以内的字符串。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.reasonTooLong);
   }
 
   backupBeforeWrite("digimon");

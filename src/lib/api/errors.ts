@@ -7,11 +7,16 @@
  * reader back to the login form and the other keeps them there with their
  * email intact. The client switches on `code`, never on the status.
  *
- * Messages are Chinese product copy — they are shown to a person. Anything
+ * What a person can run into is worded in the site's dictionary (`api` in
+ * `i18n/sections`) and answered in the language of the request. A malformed
+ * request is the client author's to fix, and says so in Chinese. Anything
  * that would help an attacker (whether an account exists, which internal call
  * failed, a path) stays out of the body and goes to the server log with the
  * same `request_id` the caller was handed.
  */
+
+import type { Locale } from "@/lib/i18n/locale";
+import { MESSAGES, type Messages } from "@/lib/i18n/messages";
 
 export type ApiErrorCode =
   /** Malformed or out-of-range request. The client keeps the input. */
@@ -54,6 +59,9 @@ export function statusFor(code: ApiErrorCode): number {
   return STATUS[code];
 }
 
+/** A message, or where the dictionary has it. */
+export type Words = string | ((m: Messages) => string);
+
 /**
  * Thrown anywhere below a route handler; `api()` turns it into the response.
  *
@@ -63,17 +71,23 @@ export function statusFor(code: ApiErrorCode): number {
 export class ApiError extends Error {
   constructor(
     public readonly code: ApiErrorCode,
-    message: string,
+    private readonly words: Words,
     public readonly headers: Record<string, string> = {},
   ) {
-    super(message);
+    super(typeof words === "string" ? words : words(MESSAGES.zh));
     this.name = "ApiError";
+  }
+
+  say(lang: Locale): string {
+    const { words } = this;
+    return typeof words === "string" ? words : words(MESSAGES[lang]);
   }
 }
 
-export const notFound = (message = "对象不存在。") =>
-  new ApiError("NOT_FOUND", message);
-export const unauthenticated = (message = "会话已过期,请重新登录。") =>
-  new ApiError("UNAUTHENTICATED", message);
-export const forbidden = (message = "只能修改自己的卡组。") =>
-  new ApiError("FORBIDDEN", message);
+export const notFound = (words: Words = (m) => m.api.notFound) =>
+  new ApiError("NOT_FOUND", words);
+export const unauthenticated = (
+  words: Words = (m) => m.api.sessionExpired,
+) => new ApiError("UNAUTHENTICATED", words);
+export const forbidden = (words: Words = (m) => m.api.ownDecksOnly) =>
+  new ApiError("FORBIDDEN", words);

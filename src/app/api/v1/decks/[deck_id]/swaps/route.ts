@@ -25,7 +25,7 @@ export const POST = api<{ deck_id: string }>(async (req, { params }) => {
     throw new ApiError("INVALID_INPUT", "kind 只能是 add 或 remove。");
   }
   if (typeof cardId !== "string" || !digimon.getCardById(cardId)) {
-    throw notFound("卡牌不存在。");
+    throw notFound((m) => m.api.noCard);
   }
   backupBeforeWrite("digimon");
   digimon.addDeckAdjustment(user.id, params.deck_id, cardId, kind);

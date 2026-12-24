@@ -12,6 +12,7 @@ import about from "./sections/about";
 import account from "./sections/account";
 import addToDeck from "./sections/add-to-deck";
 import admin from "./sections/admin";
+import api from "./sections/api";
 import auth from "./sections/auth";
 import card from "./sections/card";
 import common from "./sections/common";
@@ -44,6 +45,7 @@ const SECTIONS = {
   about,
   auth,
   account,
+  api,
 };
 
 type Sections = typeof SECTIONS;

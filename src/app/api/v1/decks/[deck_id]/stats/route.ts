@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const GET = api<{ deck_id: string }>(async (req, { params }) => {
   await requireCaller(req);
   const { lang } = langPair(new URL(req.url));
-  if (!digimon.getDeck(params.deck_id)) throw notFound("卡组不存在。");
+  if (!digimon.getDeck(params.deck_id)) throw notFound((m) => m.api.noDeck);
   const panels = deckStats(
     digimon.getDeckCards(params.deck_id),
     MESSAGES[lang],

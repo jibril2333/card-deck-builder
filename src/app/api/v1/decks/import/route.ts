@@ -27,11 +27,11 @@ export const POST = api(async (req) => {
   const id = clientRequestId(body);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (name.length > 100) {
-    throw new ApiError("INVALID_INPUT", "卡组名为 1 到 100 个字符。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.deckName);
   }
   const text = typeof body.text === "string" ? body.text : "";
   if (text.length > MAX_TEXT) {
-    throw new ApiError("INVALID_INPUT", "卡组文本过长。");
+    throw new ApiError("INVALID_INPUT", (m) => m.api.listTooLong);
   }
 
   backupBeforeWrite("digimon");
@@ -42,6 +42,6 @@ export const POST = api(async (req) => {
   });
 
   const detail = deckDetail(id, user.id, langs);
-  if (!detail) throw notFound("卡组不存在。");
+  if (!detail) throw notFound((m) => m.api.noDeck);
   return json(detail, { status: created ? 201 : 200 });
 });
