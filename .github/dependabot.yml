@@ -1,0 +1,49 @@
+# Opens a pull request when a new release of cheerio is published. The open
+# security alerts all come from cheerio's own dependencies, and only a new
+# cheerio release can resolve them. Nothing is merged automatically.
+#
+# `allow: cheerio` is not used, because it would also restrict Dependabot's
+# security updates to that one package. An `ignore` rule with `update-types`
+# applies to version updates only, so security updates still cover everything.
+#
+# Together the patterns match every other dependency in package.json: none of
+# the letters a, d, l, n, s, t occurs in "cheerio".
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: cron
+      cronjob: "0 9 * * *"
+      timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: "*a*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: "*d*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: "*l*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: "*n*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: "*s*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: "*t*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
