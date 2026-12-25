@@ -1330,6 +1330,20 @@ const MIGRATIONS: Migration[] = [
     name: "price_history table",
     up: ensurePriceHistory,
   },
+  {
+    id: 44,
+    name: "applied_changes (relative changes a client may send twice)",
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS user.applied_changes (
+          user_id    TEXT NOT NULL,
+          id         TEXT NOT NULL,
+          applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (user_id, id)
+        ) WITHOUT ROWID
+      `);
+    },
+  },
 ];
 
 export const TARGET_SCHEMA_VERSION = MIGRATIONS.reduce(

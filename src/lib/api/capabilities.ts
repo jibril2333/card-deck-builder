@@ -61,6 +61,10 @@ export const CAPABILITIES = [
   "account",
   /** Maintenance for administrators: `/admin/…`. */
   "admin",
+  /** `GET /cards/details`: several cards at once, to keep on the device. */
+  "card_details",
+  /** Held and owned counts moved by a delta under a `client_request_id`. */
+  "count_deltas",
   /** `GET /decks/{id}/export` returns the canonical decklist text. */
   "export_text",
 ] as const;

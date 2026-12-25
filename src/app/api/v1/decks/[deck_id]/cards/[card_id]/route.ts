@@ -5,7 +5,7 @@
  *
  *   · `quantity`       — how many copies this deck runs. 0 removes the card.
  *   · `purchased`      — set the held count outright.
- *   · `purchased_delta` — move the held count by one, the ± in purchase mode.
+ *   · `purchased_delta` — move the held count, the ± in purchase mode.
  *
  * They are one endpoint rather than three because they contend for the same
  * row and take the same version, and because "set" and "±1" differ only in
@@ -24,10 +24,18 @@
  * capped number instead is the classic bug: with a 2-copy deck and a 4-copy
  * deck sharing 3 held, pressing − in the small deck would take the pool to
  * 1 rather than 2.
+ *
+ * ## A delta kept for later
+ *
+ * A phone without a connection keeps its ± and sends them when it has one.
+ * Those come with a `client_request_id` in place of `expected_revision`:
+ * "two more" means the same on whatever the deck has become meanwhile, and
+ * the id is what keeps a second sending from counting twice.
  */
 
 import { requireCaller } from "@/lib/api/auth";
 import {
+  clientRequestId,
   expectedRevision,
   purchasedAdjustment,
   quantityAdjustment,
@@ -38,9 +46,13 @@ import { ApiError, notFound } from "@/lib/api/errors";
 import { api, json, readJson } from "@/lib/api/handler";
 import { langPair } from "@/lib/api/params";
 import * as deckWrite from "@/lib/deck-write";
+import { applyOnce } from "@/lib/db/applied-changes";
 import * as digimon from "@/lib/db/digimon";
 
 export const dynamic = "force-dynamic";
+
+/** The most copies one request with an id can add or take away. */
+const MAX_DELTA = 99;
 
 function count(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
@@ -67,7 +79,11 @@ export const PUT = api<{ deck_id: string; card_id: string }>(
     const { user } = await requireCaller(req);
     const { deck_id: deckId, card_id: cardId } = params;
     const body = await readJson(req);
-    const revision = expectedRevision(body);
+    const requestId =
+      body.purchased_delta !== undefined && body.client_request_id !== undefined
+        ? clientRequestId(body)
+        : null;
+    const revision = requestId === null ? expectedRevision(body) : null;
 
     const commands = (
       ["quantity", "purchased", "purchased_delta"] as const
@@ -79,12 +95,22 @@ export const PUT = api<{ deck_id: string; card_id: string }>(
       );
     }
     const command = commands[0];
-    if (
-      command === "purchased_delta" &&
-      body.purchased_delta !== 1 &&
-      body.purchased_delta !== -1
-    ) {
-      throw new ApiError("INVALID_INPUT", "purchased_delta 只能是 1 或 -1。");
+    if (command === "purchased_delta") {
+      const delta = body.purchased_delta;
+      const most = requestId === null ? 1 : MAX_DELTA;
+      if (
+        typeof delta !== "number" ||
+        !Number.isInteger(delta) ||
+        delta === 0 ||
+        Math.abs(delta) > most
+      ) {
+        throw new ApiError(
+          "INVALID_INPUT",
+          requestId === null
+            ? "purchased_delta 只能是 1 或 -1。"
+            : `purchased_delta 必须是 -${most} 到 ${most} 之间的非零整数。`,
+        );
+      }
     }
     if (!digimon.getCardById(cardId)) throw notFound((m) => m.api.noCard);
 
@@ -126,22 +152,26 @@ export const PUT = api<{ deck_id: string; card_id: string }>(
             );
             if (capped) adjustments.push(capped);
           } else {
-            requireInDeck(deckId, cardId);
-            const delta = body.purchased_delta as 1 | -1;
-            const before = deckWrite.currentOwned(user.id, deckId, cardId);
-            const r = deckWrite.adjustCardPurchased(
-              user.id,
-              deckId,
-              cardId,
-              delta,
-            );
-            const capped = purchasedAdjustment(
-              cardId,
-              Math.max(0, before + delta),
-              r.owned,
-              langs.lang,
-            );
-            if (capped) adjustments.push(capped);
+            const delta = body.purchased_delta as number;
+            const move = () => {
+              requireInDeck(deckId, cardId);
+              const before = deckWrite.currentOwned(user.id, deckId, cardId);
+              const r = deckWrite.adjustCardPurchased(
+                user.id,
+                deckId,
+                cardId,
+                delta,
+              );
+              const capped = purchasedAdjustment(
+                cardId,
+                Math.max(0, before + delta),
+                r.owned,
+                langs.lang,
+              );
+              if (capped) adjustments.push(capped);
+            };
+            if (requestId === null) move();
+            else applyOnce(user.id, requestId, move);
           }
           return adjustments;
         },

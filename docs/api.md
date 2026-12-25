@@ -8,7 +8,7 @@ repositories editing one contract is how the two halves stop agreeing.
 The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/accounts` (POST),
 `/account`, `/account/password` (PUT), `/account/passkeys/{id}` (DELETE),
 `/account/export`, `/account/import` (POST), `/cards`, `/cards/filters`,
-`/cards/printings`, `/cards/new`, `/cards/{id}`, `/cards/{id}/prices` (GET/PATCH),
+`/cards/printings`, `/cards/new`, `/cards/details`, `/cards/{id}`, `/cards/{id}/prices` (GET/PATCH),
 `/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`, `/decks`
 (GET/POST), `/decks/import` (POST), `/decks/order` (PUT), `/decks/missing`,
 `/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
@@ -81,10 +81,17 @@ and both blind recoveries are wrong.
 and the R2 secret go in and never come out: a GET says whether one is saved and
 shows its ends, and a PUT without one keeps it.
 
-A count on the shelf (`/cards/{id}/collection`) and a pool's held count are
-set outright, not moved by a delta, so a retry changes nothing and neither
-needs a revision. The shelf counts Japanese printings, as the website's does:
+A count on the shelf (`/cards/{id}/collection`) and a pool's held count can be
+set outright, so that a retry changes nothing, and neither needs a revision.
+The shelf counts Japanese printings, as the website's does:
 its pictures are the Japanese ones whatever `art_lang` says.
+
+A client without a connection records ± and sends them later. A held count and
+a shelf count can therefore be moved by a delta under a `client_request_id`
+and without a revision: the delta means the same on whatever the count has
+become, and `user.applied_changes` remembers the id, so a delta sent again
+after a lost response is not counted twice. `/cards/details` gives such a
+client the cards of its decks fifty at a time.
 
 `tests/e2e/api-v1.spec.ts` drives all of this over HTTP, including a test
 that every response's keys match the published schema exactly — a contract

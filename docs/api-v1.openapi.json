@@ -2391,6 +2391,170 @@
         ]
       }
     },
+    "/cards/details": {
+      "get": {
+        "operationId": "getCardDetails",
+        "summary": "一次读取多张卡的详情、价格和已收集张数。不存在的 id 不返回。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "REVISION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "CardSummary 的 id。",
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh",
+                "ja",
+                "en"
+              ],
+              "default": "zh"
+            }
+          },
+          {
+            "name": "art_lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zh",
+                "ja",
+                "en"
+              ],
+              "default": "ja"
+            }
+          }
+        ]
+      }
+    },
     "/cards/{card_id}": {
       "parameters": [
         {
@@ -2926,7 +3090,7 @@
       },
       "put": {
         "operationId": "putCardCollection",
-        "summary": "设置一个版本的已收集张数",
+        "summary": "设置或增减一个版本的已收集张数",
         "responses": {
           "200": {
             "description": "成功",
@@ -9044,6 +9208,39 @@
         "additionalProperties": false,
         "description": "fields 由 buildCardView + visibleFields 生成:先按该卡类型的印刷顺序,再追加该类型通常没有、但这张卡确实有值的字段。不按类型隐藏异常字段。图片 URL 不带认证。"
       },
+      "CardDetails": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "detail": {
+                  "$ref": "#/components/schemas/CardDetail"
+                },
+                "prices": {
+                  "$ref": "#/components/schemas/CardPrices"
+                },
+                "collection": {
+                  "$ref": "#/components/schemas/CardShelf"
+                }
+              },
+              "required": [
+                "detail",
+                "prices",
+                "collection"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "多张卡的详情、价格和已收集张数,用于在设备上保存。"
+      },
       "Issue": {
         "type": "object",
         "properties": {
@@ -9586,9 +9783,32 @@
               "purchased_delta"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "client_request_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "每个改动一个 UUID。响应丢失时用同一个重发,不会重复计数。"
+              },
+              "purchased_delta": {
+                "type": "integer",
+                "minimum": -99,
+                "maximum": 99,
+                "not": {
+                  "const": 0
+                }
+              }
+            },
+            "required": [
+              "client_request_id",
+              "purchased_delta"
+            ],
+            "additionalProperties": false
           }
         ],
-        "description": "每次只执行一种命令。quantity:0 移出当前卡组；purchased 设置控制器拥有数；delta 从 owned_control_value 增减。服务器复用共享池编排及禁限规则，返回实际状态。"
+        "description": "每次只执行一种命令。quantity:0 移出当前卡组；purchased 设置控制器拥有数；delta 从 owned_control_value 增减。服务器复用共享池编排及禁限规则，返回实际状态。离线时记下的增减用 client_request_id 代替 expected_revision,在卡组现有状态上增减。"
       },
       "CardPage": {
         "type": "object",
@@ -10269,24 +10489,58 @@
         "description": "一张卡各版本的已收集张数。"
       },
       "PutCardShelf": {
-        "type": "object",
-        "properties": {
-          "variant": {
-            "type": "string",
-            "description": "版本的后缀,基础版为空字符串。"
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "variant": {
+                "type": "string",
+                "description": "版本的后缀,基础版为空字符串。"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 999,
+                "description": "改后的张数,0 为移除。"
+              }
+            },
+            "required": [
+              "variant",
+              "quantity"
+            ],
+            "additionalProperties": false
           },
-          "quantity": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 999,
-            "description": "改后的张数,0 为移除。"
+          {
+            "type": "object",
+            "properties": {
+              "variant": {
+                "type": "string",
+                "description": "版本的后缀,基础版为空字符串。"
+              },
+              "delta": {
+                "type": "integer",
+                "minimum": -999,
+                "maximum": 999,
+                "not": {
+                  "const": 0
+                },
+                "description": "增减的张数,结果不低于 0。"
+              },
+              "client_request_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "每个改动一个 UUID。响应丢失时用同一个重发,不会重复计数。"
+              }
+            },
+            "required": [
+              "variant",
+              "delta",
+              "client_request_id"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "variant",
-          "quantity"
         ],
-        "additionalProperties": false
+        "description": "直接设置张数,或在现有张数上增减。"
       },
       "PoolSummary": {
         "type": "object",

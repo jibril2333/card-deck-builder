@@ -83,6 +83,99 @@ test("copies are counted per printing, and the shelf adds them up", async ({
   expect((await api.get("/cards/NO-1/collection")).status).toBe(404);
 });
 
+test("a change counted offline is applied once, on the count as it is", async ({
+  request,
+}) => {
+  const api = await client(request);
+  const url = "/cards/BT1-084/collection";
+  const move = (delta: unknown, id: unknown = crypto.randomUUID()) =>
+    api.put(url, { variant: "", delta, client_request_id: id });
+
+  await api.put(url, { variant: "", quantity: 2 });
+  const id = crypto.randomUUID();
+  const moved = await move(3, id);
+  expect(moved.status).toBe(200);
+  expectContract("CardShelf", moved.body);
+  expect(moved.body.total).toBe(5);
+  // The same change again, as after a lost response.
+  expect((await move(3, id)).body.total).toBe(5);
+  expect((await move(3, id.toUpperCase())).body.total).toBe(5);
+  expect((await move(-1)).body.total).toBe(4);
+  expect((await move(-9)).body.total).toBe(0);
+  for (const delta of [0, 1.5, 1000, "1"]) {
+    expect((await move(delta)).status, `${delta}`).toBe(400);
+  }
+  expect((await move(1, "again")).status).toBe(400);
+  expect((await api.put(url, { variant: "", delta: 1 })).status).toBe(400);
+  const both = {
+    variant: "",
+    quantity: 1,
+    delta: 1,
+    client_request_id: crypto.randomUUID(),
+  };
+  expect((await api.put(url, both)).status).toBe(400);
+  expect((await api.get(url)).body.total).toBe(0);
+
+  const id1 = await deck(api, "离线", "4 BT1-084");
+  const card = `/decks/${id1}/cards/BT1-084`;
+  const held = (r: { body: { cards: { purchased: number }[] } }) =>
+    r.body.cards[0].purchased;
+  const buy = (delta: unknown, id: string) =>
+    api.put(card, { purchased_delta: delta, client_request_id: id });
+  const first = crypto.randomUUID();
+  const bought = await buy(3, first);
+  expect(bought.status, JSON.stringify(bought.body)).toBe(200);
+  expectContract("DeckDetail", bought.body);
+  expect(held(bought)).toBe(3);
+  expect(held(await buy(3, first))).toBe(3);
+  expect(held(await buy(-1, crypto.randomUUID()))).toBe(2);
+  expect((await buy(0, crypto.randomUUID())).status).toBe(400);
+  expect((await buy(100, crypto.randomUUID())).status).toBe(400);
+  // Without an id it is a change to the version it names, one copy at a time.
+  expect((await api.put(card, { purchased_delta: 1 })).status).toBe(428);
+
+  // A refused change is not counted as sent.
+  const { revision } = (await api.get(`/decks/${id1}`)).body;
+  await api.patch(`/decks/${id1}`, {
+    expected_revision: revision,
+    locked: true,
+  });
+  const later = crypto.randomUUID();
+  expect((await buy(1, later)).status).toBe(423);
+  const locked = (await api.get(`/decks/${id1}`)).body.revision;
+  await api.patch(`/decks/${id1}`, {
+    expected_revision: locked,
+    locked: false,
+  });
+  expect(held(await buy(1, later))).toBe(3);
+  await api.delete(`/decks/${id1}`);
+});
+
+test("cards are read several at a time, as each is on its own", async ({
+  request,
+}) => {
+  const api = await client(request);
+  const { status, body } = await api.get(
+    "/cards/details?id=BT1-084&id=NO-1&id=BT1-001&id=BT1-084&lang=ja",
+  );
+  expect(status).toBe(200);
+  expectContract("CardDetails", body);
+  expect(
+    body.items.map(
+      (i: { detail: { card: { id: string } } }) => i.detail.card.id,
+    ),
+  ).toEqual(["BT1-084", "BT1-001"]);
+  expect(body.items[0]).toEqual({
+    detail: (await api.get("/cards/BT1-084?lang=ja")).body,
+    prices: (await api.get("/cards/BT1-084/prices")).body,
+    collection: (await api.get("/cards/BT1-084/collection")).body,
+  });
+  expect((await api.get("/cards/details")).status).toBe(400);
+  const many = Array.from({ length: 51 }, (_, i) => `id=X-${i}`).join("&");
+  expect((await api.get(`/cards/details?${many}`)).status).toBe(400);
+  expect((await request.get("/api/v1/cards/details?id=X")).status()).toBe(401);
+});
+
 test("a pool is made, filled, counted, renamed and deleted", async ({
   request,
 }) => {
