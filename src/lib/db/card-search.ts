@@ -139,6 +139,13 @@ function setRecency(col: string): string {
                 OR s.code = printf('%s-%02d', ${alpha}, ${num}))`;
 }
 
+/**
+ * A card number typed without its hyphen: BT1001, st101, P001. The letters and
+ * the digit after them are what tell it from a word; a name such as X7 has the
+ * same shape, and is still looked for as a name.
+ */
+const BARE_CODE = /^[a-z]+\d[a-z\d]*$/i;
+
 const SORT_FIELDS: Record<string, string> = {
   code: "code",
   name: "name",
@@ -165,6 +172,20 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
 
   const terms = splitTerms(filters.q);
 
+  /**
+   * The code against one term, hyphen or no hyphen.
+   *
+   * BT1402 has to find BT14-02x as it is being typed, so the bare form matches
+   * from the start of the code. It is only tried when no code starts with the
+   * term as typed: BT10 is the pack, and without that check it would also
+   * bring in BT1-001 to BT1-099.
+   */
+  const codeHas = (col: string, i: number) =>
+    BARE_CODE.test(terms[i])
+      ? `(${col} LIKE @q${i} OR (REPLACE(${col}, '-', '') LIKE @code${i}
+          AND NOT EXISTS (SELECT 1 FROM cards typed WHERE typed.code LIKE @code${i})))`
+      : `${col} LIKE @q${i}`;
+
   if (terms.length) {
     // Translated names are matched in BOTH modes, so 「天女兽」 or 「テイルモン」
     // finds the card whatever the display language — that is still someone
@@ -182,12 +203,13 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
         params[key] = `%${v}%`;
         return `@${key}`;
       });
+      if (BARE_CODE.test(term)) params[`code${i}`] = `${term}%`;
       /** `col LIKE` against every form of this term. */
       const any = (col: string) =>
         keys.map((k) => `${col} LIKE ${k}`).join(" OR ");
       if (filters.q_mode === "name") {
         where.push(
-          `(${any("name")} OR ${any("code")}
+          `(${any("name")} OR ${codeHas("code", i)}
             OR EXISTS (
               SELECT 1 FROM card_translations t
               WHERE t.code = cards.code
@@ -196,7 +218,7 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
         );
       } else {
         where.push(
-          `(${any("name")} OR ${any("code")} OR ${any("main_effect")} OR ${any("inherited_effect")} OR ${any("security_effect")} OR ${any("digi_types")}
+          `(${any("name")} OR ${codeHas("code", i)} OR ${any("main_effect")} OR ${any("inherited_effect")} OR ${any("security_effect")} OR ${any("digi_types")}
             OR EXISTS (
               SELECT 1 FROM card_translations t
               WHERE t.code = cards.code
@@ -335,7 +357,7 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
    * holds both.
    */
   const nameHasAll = terms.map((_, i) => `name LIKE @q${i}`).join(" AND ");
-  const codeHasAll = terms.map((_, i) => `code LIKE @q${i}`).join(" AND ");
+  const codeHasAll = terms.map((_, i) => codeHas("code", i)).join(" AND ");
   const relevanceSql = `
     CASE
       WHEN name = @q_exact COLLATE NOCASE THEN 0
@@ -344,7 +366,14 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
       WHEN ${codeHasAll} THEN 3
       ELSE 4
     END,`;
+  // BT1001 is BT1-001 in full and also the start of BT10-010 to BT10-019. The
+  // card whose whole number was typed comes first.
+  const wholeCodeFirst = (col: string) =>
+    terms.length === 1 && BARE_CODE.test(terms[0])
+      ? `CASE WHEN REPLACE(${col}, '-', '') = @q_exact COLLATE NOCASE THEN 0 ELSE 1 END,`
+      : "";
   const rank =
+    wholeCodeFirst("cards.code") +
     (terms.length && filters.q_mode === "name" ? relevanceSql : "") +
     tokensLast("cards.code");
   // `code` isn't a column here but four expressions — see codeNatural. Every
@@ -387,16 +416,18 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
   // Same relevance rank as above, qualified for the CTE — otherwise ticking
   // "异画各版本单独显示" would silently lose the ordering.
   const rankQualified =
+    wholeCodeFirst("base.code") +
     (terms.length && filters.q_mode === "name"
       ? `
       CASE
         WHEN base.name = @q_exact COLLATE NOCASE THEN 0
         WHEN base.name LIKE @q_prefix THEN 1
         WHEN ${terms.map((_, i) => `base.name LIKE @q${i}`).join(" AND ")} THEN 2
-        WHEN ${terms.map((_, i) => `base.code LIKE @q${i}`).join(" AND ")} THEN 3
+        WHEN ${terms.map((_, i) => codeHas("base.code", i)).join(" AND ")} THEN 3
         ELSE 4
       END,`
-      : "") + tokensLast("base.code");
+      : "") +
+    tokensLast("base.code");
   const orderQualified =
     filters.sort_field === "code"
       ? `ORDER BY ${rankQualified} ${codeNatural("base.code", sortDir)}, ci.variant`

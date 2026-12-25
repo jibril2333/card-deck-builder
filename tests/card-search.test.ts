@@ -202,7 +202,7 @@ describe("paging", () => {
 
 describe("order", () => {
   /** The codes a search returns, from the statement it really runs. */
-  function codes(filters: DigimonFilters): string[] {
+  function codes(filters: DigimonFilters, more: string[] = []): string[] {
     const db = new Database(":memory:");
     db.exec(`
       CREATE TABLE cards (id TEXT, code TEXT, name TEXT, level INTEGER, image_url TEXT);
@@ -218,6 +218,10 @@ describe("order", () => {
         ('e', 'P-001', 'Agumon', 3),
         ('f', 'TOKEN', 'Diaboromon', 6);
     `);
+    for (const code of more)
+      db.prepare(
+        "INSERT INTO cards (id, code, name, level) VALUES (?, ?, 'Gabumon', 3)",
+      ).run(code, code);
     const plan = buildSearchQuery(filters);
     const rows = db
       .prepare(plan.rowsSql)
@@ -246,5 +250,22 @@ describe("order", () => {
           "BT27-TOKEN",
           "TOKEN",
         ]);
+  });
+
+  it("finds a code typed without its hyphen", () => {
+    const more = ["BT1-001", "BT10-001", "BT10-010", "BT10-011", "ST1-01"];
+    for (const show_alt_arts of [false, true]) {
+      const find = (q: string) =>
+        codes({ q, q_mode: "name", show_alt_arts }, more);
+      expect(find("P001")).toEqual(["P-001"]);
+      expect(find("st101")).toEqual(["ST1-01"]);
+      // Half a number, as it stands while someone is still typing.
+      expect(find("BT2701")).toEqual(["BT27-010"]);
+      // The whole number first, then the longer ones it also begins.
+      expect(find("BT1001")).toEqual(["BT1-001", "BT10-010", "BT10-011"]);
+      // A pack stays that pack: BT10 is not the start of BT1-001.
+      expect(find("BT10").sort()).toEqual(["BT10-001", "BT10-010", "BT10-011"]);
+      expect(find("BT1-001")).toEqual(["BT1-001"]);
+    }
   });
 });
