@@ -8,12 +8,13 @@
  *
  * Writing goes through `writeDeck`, so it carries the version check and the
  * transaction. The lock is not a UI state: a locked deck refuses
- * every edit here with 423 except unlocking and pinning.
+ * every edit here with 423 except unlocking, pinning and choosing its pool.
  */
 
 import { requireCaller } from "@/lib/api/auth";
 import { expectedRevision, writeDeck } from "@/lib/api/decks";
 import { deckDetail } from "@/lib/api/dto";
+import { requirePool } from "@/lib/api/pools";
 import { ApiError, forbidden, notFound, type Words } from "@/lib/api/errors";
 import { api, json, noContent, readJson } from "@/lib/api/handler";
 import { langPair } from "@/lib/api/params";
@@ -54,7 +55,8 @@ export const PATCH = api<{ deck_id: string }>(async (req, { params }) => {
           // yours and the field is fine, but you closed it.
           throw new ApiError("DECK_LOCKED", (m) => m.api.deckLocked);
         }
-        const { cover, accents } = patch;
+        const { cover, accents, pool_id: pool } = patch;
+        if (pool) requirePool(meId, pool);
         if (cover?.card_id) {
           const { quantity } = digimon.getDeckCardCounts(deckId, cover.card_id);
           if (quantity === 0) {
@@ -84,6 +86,9 @@ export const PATCH = api<{ deck_id: string }>(async (req, { params }) => {
         }
         if (patch.pinned !== undefined) {
           digimon.setDeckPinned(meId, deckId, patch.pinned);
+        }
+        if (pool !== undefined) {
+          digimon.setDeckGroups(meId, deckId, pool ? [pool] : []);
         }
         if (patch.locked !== undefined) {
           digimon.setDeckLocked(meId, deckId, patch.locked);
@@ -123,6 +128,8 @@ type Patch = {
   cover?: { card_id: string; variant: string } | null;
   accents?: string[];
   version?: string | null;
+  /** The one 共享卡池 the deck is in; null takes it out of any. */
+  pool_id?: string | null;
   dismiss_import_issues?: true;
 };
 
@@ -130,7 +137,7 @@ function readPatch(body: Record<string, unknown>): Patch {
   const bad = (words: Words) => new ApiError("INVALID_INPUT", words);
   const patch: Patch = {};
 
-  const { name, notes, version, cover } = body;
+  const { name, notes, version, cover, pool_id: pool } = body;
   if (name !== undefined) {
     if (typeof name !== "string" || !name.trim() || name.length > 100) {
       throw bad((m) => m.api.deckName);
@@ -182,6 +189,12 @@ function readPatch(body: Record<string, unknown>): Patch {
       throw bad("version 必须是 /sets 中的卡包或 null。");
     }
     patch.version = version as string | null;
+  }
+  if (pool !== undefined) {
+    if (pool !== null && typeof pool !== "string") {
+      throw bad("pool_id 必须是卡池 id 或 null。");
+    }
+    patch.pool_id = pool;
   }
   if (body.dismiss_import_issues === true) patch.dismiss_import_issues = true;
 

@@ -99,6 +99,8 @@ export type DeckSummary = {
 
 type DeckCard = {
   card: CardSummary;
+  /** The products the card was printed in. */
+  sets: string[];
   quantity: number;
   purchased: number;
   missing: number;
@@ -462,6 +464,7 @@ export function deckDetail(
     }
     return {
       card: localizer.summary(r),
+      sets: splitSetNames(r.set_names),
       quantity: r.quantity,
       purchased: r.purchased,
       missing,

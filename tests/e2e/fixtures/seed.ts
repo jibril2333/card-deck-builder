@@ -503,6 +503,7 @@ export function seedDigimonDb(dbPath: string): void {
       UPDATE cards SET imported_at = '2026-03-02 03:00:00' WHERE code = 'ZZ3-003';
       UPDATE cards SET imported_at = '2026-03-05 03:00:00' WHERE code = 'ZZ3-001';
       UPDATE cards SET imported_at = '2026-03-05 03:20:00' WHERE code = 'ZZ3-002';
+      UPDATE cards SET set_names = 'BT-01: E2E; ST-01: E2E' WHERE code = 'BT1-009';
     `);
 
     // card_sets arrives with migration 34; the fixture stamps user_version at 6

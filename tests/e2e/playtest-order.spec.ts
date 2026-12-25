@@ -13,7 +13,7 @@ import { expect, test, type Page } from "@playwright/test";
 /** Card codes in the order the deck page renders them. */
 async function deckOrder(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll(".card-grid .card-code")].map((e) =>
+    [...document.querySelectorAll(".card-grid .card-code .truncate")].map((e) =>
       (e.textContent ?? "").trim(),
     ),
   );

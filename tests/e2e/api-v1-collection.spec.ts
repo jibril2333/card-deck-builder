@@ -145,6 +145,48 @@ test("a pool is made, filled, counted, renamed and deleted", async ({
     expect((await api.patch(url, bad)).status, JSON.stringify(bad)).toBe(400);
   }
 
+  // From the deck's side: it is in one pool at a time, or in none.
+  const other = {
+    client_request_id: crypto.randomUUID(),
+    name: "练习用",
+    deck_ids: [small],
+  };
+  await api.post("/pools", other);
+  const members = async () =>
+    Object.fromEntries(
+      (await api.get("/pools")).body.items.map(
+        (p: { id: string; decks: { id: string }[] }) => [
+          p.id,
+          p.decks.map((d) => d.id),
+        ],
+      ),
+    );
+  const [ours, theirs] = [body.client_request_id, other.client_request_id];
+  const moved = await api.patch(`/decks/${large}`, { pool_id: theirs });
+  expect(moved.status).toBe(200);
+  expectContract("DeckDetail", moved.body);
+  expect(moved.body.cards[0].shared).toBe(true);
+  expect(
+    moved.body.cards.find(
+      (c: { card: { code: string } }) => c.card.code === "BT1-009",
+    ).sets,
+  ).toEqual(["BT-01: E2E", "ST-01: E2E"]);
+  const both = await members();
+  expect(both[ours]).toEqual([]);
+  expect(both[theirs].sort()).toEqual([small, large].sort());
+  const left = await api.patch(`/decks/${large}`, { pool_id: null });
+  expect(left.body.cards[0].shared).toBe(false);
+  expect((await members())[theirs]).toEqual([small]);
+  for (const [pool_id, status] of [
+    [crypto.randomUUID(), 404],
+    [7, 400],
+  ] as const) {
+    expect((await api.patch(`/decks/${large}`, { pool_id })).status).toBe(
+      status,
+    );
+  }
+  expect((await api.delete(`/pools/${theirs}`)).status).toBe(204);
+
   expect((await api.delete(url)).status).toBe(204);
   expect((await api.get(url)).status).toBe(404);
   // The decks stay, with what they had.

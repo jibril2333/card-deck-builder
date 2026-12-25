@@ -140,6 +140,7 @@ test("a locked deck is not deleted or restyled, but can be pinned", async ({
     423,
   );
   expect((await api.patch(url, { pinned: true })).status).toBe(200);
+  expect((await api.patch(url, { pool_id: null })).status).toBe(200);
 
   await api.patch(url, {
     expected_revision: locked.body.revision,

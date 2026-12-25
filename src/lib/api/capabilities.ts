@@ -37,6 +37,8 @@ export const CAPABILITIES = [
   "deck_import",
   /** 共享卡池: `/pools`. */
   "pools",
+  /** `pool_id` on PATCH puts a deck in one pool, or in none. */
+  "deck_pool",
   /** `GET /decks/missing`. */
   "missing_cards",
   /** Owned copies per printing: `/collection`, `/cards/{id}/collection`. */

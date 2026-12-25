@@ -9158,6 +9158,13 @@
           "card": {
             "$ref": "#/components/schemas/CardSummary"
           },
+          "sets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "收录该卡的产品名。"
+          },
           "quantity": {
             "type": "integer",
             "minimum": 0
@@ -9199,6 +9206,7 @@
         },
         "required": [
           "card",
+          "sets",
           "quantity",
           "purchased",
           "missing",
@@ -9458,6 +9466,13 @@
             ],
             "description": "GET /sets 中的 code,null 为清除。"
           },
+          "pool_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "卡组所在的共享卡池,同时退出其他卡池;null 为不在任何卡池中。"
+          },
           "dismiss_import_issues": {
             "type": "boolean",
             "const": true
@@ -9502,11 +9517,16 @@
           },
           {
             "required": [
+              "pool_id"
+            ]
+          },
+          {
+            "required": [
               "dismiss_import_issues"
             ]
           }
         ],
-        "description": "修改 name、notes 或 locked 时必须带 expected_revision,否则返回 428;其余字段只影响展示,不需要。锁定时仅允许 locked:false 与 pinned;其他字段修改返回 423。"
+        "description": "修改 name、notes 或 locked 时必须带 expected_revision,否则返回 428;其余字段只影响展示,不需要。锁定时仅允许 locked:false、pinned 与 pool_id;其他字段修改返回 423。"
       },
       "PutCard": {
         "oneOf": [
