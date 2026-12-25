@@ -9,6 +9,7 @@
 import { requireCaller } from "@/lib/api/auth";
 import { cardFilters } from "@/lib/api/card-filters";
 import { CardLocalizer } from "@/lib/api/dto";
+import { foundCards } from "@/lib/api/found-card";
 import { api, json } from "@/lib/api/handler";
 import { langPair, paging } from "@/lib/api/params";
 import * as digimon from "@/lib/db/digimon";
@@ -32,6 +33,7 @@ export const GET = api(async (req) => {
     rows.map((r) => r.code),
     langs,
   );
+  const found = foundCards(rows);
   return json({
     items: rows.map((r) => {
       const card = localizer.summary(r);
@@ -39,6 +41,7 @@ export const GET = api(async (req) => {
         card,
         variant: r.variant,
         image_url: r.variant ? r.display_image : card.image_url,
+        ...found(r),
       };
     }),
     page,

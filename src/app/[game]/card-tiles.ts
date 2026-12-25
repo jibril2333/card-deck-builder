@@ -1,4 +1,5 @@
 import type { CardLite } from "@/components/card-thumb";
+import { foundCards } from "@/lib/api/found-card";
 import type { CardLang } from "@/lib/card-lang";
 import * as digimon from "@/lib/db/digimon";
 
@@ -9,9 +10,7 @@ export function cardTiles(
   lang: CardLang,
 ): CardLite[] {
   const encD = (s: string) => s.split("/").map(encodeURIComponent).join("/");
-  // Batch-load Cardrush prices for the entire visible page. variant ""
-  // → "base" bucket, anything else → "parallel".
-  const priceMap = digimon.getExternalPrices(rows.map((c) => c.id));
+  const found = foundCards(rows);
   const restrictionMap = digimon.getRestrictionMap(rows.map((c) => c.id));
   const tMap = digimon.getDisplayTranslations(
     rows.map((c) => c.code),
@@ -22,8 +21,7 @@ export function cardTiles(
     const href = c.variant
       ? `${baseHref}?v=${encodeURIComponent(c.variant)}`
       : baseHref;
-    const priceKey = `${c.id}|${c.variant === "" ? "base" : "parallel"}`;
-    const priceRow = priceMap.get(priceKey);
+    const { market, variant_count } = found(c);
     const t = tMap.get(c.code);
     return {
       ...c,
@@ -33,10 +31,10 @@ export function cardTiles(
       image_url: c.variant
         ? c.display_image
         : (t?.image_url ?? c.display_image),
-      variant_count: c.variant_count,
+      variant_count,
       href,
-      market_price: priceRow?.price_yen ?? null,
-      market_in_stock: priceRow?.in_stock ?? false,
+      market_price: market?.price_yen ?? null,
+      market_in_stock: market?.in_stock ?? false,
       restriction: restrictionMap.get(c.id) ?? null,
     };
   });

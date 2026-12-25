@@ -101,6 +101,8 @@ test("meta answers without a token and names its capabilities", async ({
   expect(res.status()).toBe(200);
   const body = await res.json();
   expect(body.api_version).toBe("1");
+  const { version } = await (await request.get("/api/health")).json();
+  expect(body.build).toBe(version);
   expect(body.capabilities).toContain("decks");
   expect(body.capabilities).toContain("pool_shared_held");
   // Nothing about the deployment leaks through the anonymous endpoint.
@@ -419,6 +421,9 @@ test("a friend may read the deck and may not write it", async ({ request }) => {
   expect(body.can_edit).toBe(false);
   expect(body.deck.owner.is_me).toBe(false);
   expect(body.deck.owner.display_name).toBe("API Tester");
+  expect(Math.abs(Date.now() - Date.parse(body.deck.updated_at))).toBeLessThan(
+    60_000,
+  );
 
   const write = await request.patch(url, {
     headers: auth(friend),
@@ -630,7 +635,7 @@ test("responses match the published OpenAPI schemas exactly", async ({
     await request.get("/api/v1/cards?q=BT1-086", { headers: auth(token) })
   ).json();
   check("CardPage", cards);
-  check("CardSummary", cards.items[0]);
+  check("FoundCard", cards.items[0]);
 
   const detail = await (
     await request.get(`/api/v1/cards/${cards.items[0].id}`, {
@@ -638,6 +643,7 @@ test("responses match the published OpenAPI schemas exactly", async ({
     })
   ).json();
   check("CardDetail", detail);
+  check("CardSummary", detail.card);
 
   const deck = await makeDeck(request, token, `契约 ${Date.now()}`);
   const withCard = await request.put(

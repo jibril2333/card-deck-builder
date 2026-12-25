@@ -94,6 +94,7 @@ export type DeckSummary = {
   egg_count: number;
   missing_count: number;
   issues: Issue[];
+  updated_at: string;
 };
 
 type DeckCard = {
@@ -272,7 +273,11 @@ type DeckRow = {
   accent_color2: string | null;
   version?: string | null;
   cover_image_url?: string | null;
+  updated_at: string;
 };
+
+/** SQLite's `YYYY-MM-DD HH:MM:SS`, which is UTC without saying so. */
+const utc = (at: string) => `${at.replace(" ", "T")}Z`;
 
 const accents = (first: string, second: string | null | undefined) =>
   second ? [first, second] : [first];
@@ -390,6 +395,7 @@ export function deckSummaries(meId: string, lang: CardLang): DeckSummary[] {
       egg_count: c.egg,
       missing_count: missing.get(d.id) ?? 0,
       issues: issuesFrom(issues.get(d.id) ?? [], lang),
+      updated_at: utc(d.updated_at),
     };
   });
 }
@@ -492,6 +498,7 @@ export function deckDetail(
     egg_count: eggCount,
     missing_count: missingTotal,
     issues: issuesFrom(digimon.deckRestrictionIssues(deckId), langs.lang),
+    updated_at: utc(deck.updated_at),
   };
 
   return {

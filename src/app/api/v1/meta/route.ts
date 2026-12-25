@@ -12,9 +12,14 @@
 
 import { API_VERSION, CAPABILITIES } from "@/lib/api/capabilities";
 import { api, json } from "@/lib/api/handler";
+import { buildInfo } from "@/lib/build-info";
 
 export const dynamic = "force-dynamic";
 
 export const GET = api(async () =>
-  json({ api_version: API_VERSION, capabilities: CAPABILITIES }),
+  json({
+    api_version: API_VERSION,
+    build: buildInfo().short,
+    capabilities: CAPABILITIES,
+  }),
 );

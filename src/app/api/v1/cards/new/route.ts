@@ -7,6 +7,7 @@
 
 import { requireCaller } from "@/lib/api/auth";
 import { CardLocalizer } from "@/lib/api/dto";
+import { foundCards } from "@/lib/api/found-card";
 import { api, json } from "@/lib/api/handler";
 import { langPair, paging } from "@/lib/api/params";
 import * as digimon from "@/lib/db/digimon";
@@ -30,10 +31,12 @@ export const GET = api(async (req) => {
     rows.map((r) => r.code),
     langs,
   );
+  const found = foundCards(rows);
   return json({
     items: rows.map((r) => ({
       added_on: r.added_on,
       card: localizer.summary(r),
+      ...found(r),
     })),
     days,
     page,

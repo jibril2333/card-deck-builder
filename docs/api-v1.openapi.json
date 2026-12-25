@@ -8560,6 +8560,10 @@
           "api_version": {
             "const": "1"
           },
+          "build": {
+            "type": "string",
+            "description": "网站的版本号,即提交号的前 7 位;从源码运行时为 dev。"
+          },
           "capabilities": {
             "type": "array",
             "items": {
@@ -8570,6 +8574,7 @@
         },
         "required": [
           "api_version",
+          "build",
           "capabilities"
         ],
         "additionalProperties": false
@@ -8770,6 +8775,137 @@
           "art_lang",
           "effective_text_lang",
           "effective_art_lang"
+        ],
+        "additionalProperties": false
+      },
+      "FoundCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "canonical_type": {
+            "type": "string",
+            "description": "布局依据这一项,不依据 display_type。"
+          },
+          "display_type": {
+            "type": "string"
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "level": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rarity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text_lang": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "ja",
+              "en"
+            ]
+          },
+          "art_lang": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "ja",
+              "en"
+            ]
+          },
+          "effective_text_lang": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "ja",
+              "en"
+            ]
+          },
+          "effective_art_lang": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "zh",
+              "ja",
+              "en",
+              null
+            ]
+          },
+          "market": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "该版本在 Cardrush 的价格,没有报价时为 null。",
+            "properties": {
+              "price_yen": {
+                "type": "number",
+                "minimum": 0
+              },
+              "in_stock": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "price_yen",
+              "in_stock"
+            ],
+            "additionalProperties": false
+          },
+          "variant_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "这张卡在所选卡图语言下的版本数,含原画;未收录卡图时为 0。"
+          },
+          "collected": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "当前账号已收集的张数,各版本合计。"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "canonical_type",
+          "display_type",
+          "colors",
+          "level",
+          "rarity",
+          "image_url",
+          "text_lang",
+          "art_lang",
+          "effective_text_lang",
+          "effective_art_lang",
+          "market",
+          "variant_count",
+          "collected"
         ],
         "additionalProperties": false
       },
@@ -8993,6 +9129,10 @@
             "items": {
               "$ref": "#/components/schemas/Issue"
             }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -9007,7 +9147,8 @@
           "main_count",
           "egg_count",
           "missing_count",
-          "issues"
+          "issues",
+          "updated_at"
         ],
         "additionalProperties": false
       },
@@ -9435,7 +9576,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CardSummary"
+              "$ref": "#/components/schemas/FoundCard"
             }
           },
           "page": {
@@ -9484,12 +9625,40 @@
                     "null"
                   ],
                   "description": "这个版本的卡图。"
+                },
+                "market": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "该版本在 Cardrush 的价格,没有报价时为 null。",
+                  "properties": {
+                    "price_yen": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "in_stock": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "price_yen",
+                    "in_stock"
+                  ],
+                  "additionalProperties": false
+                },
+                "variant_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "这张卡在所选卡图语言下的版本数,含原画;未收录卡图时为 0。"
                 }
               },
               "required": [
                 "card",
                 "variant",
-                "image_url"
+                "image_url",
+                "market",
+                "variant_count"
               ],
               "additionalProperties": false
             }
@@ -9681,11 +9850,39 @@
                 },
                 "card": {
                   "$ref": "#/components/schemas/CardSummary"
+                },
+                "market": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "该版本在 Cardrush 的价格,没有报价时为 null。",
+                  "properties": {
+                    "price_yen": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "in_stock": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "price_yen",
+                    "in_stock"
+                  ],
+                  "additionalProperties": false
+                },
+                "variant_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "这张卡在所选卡图语言下的版本数,含原画;未收录卡图时为 0。"
                 }
               },
               "required": [
                 "added_on",
-                "card"
+                "card",
+                "market",
+                "variant_count"
               ],
               "additionalProperties": false
             }

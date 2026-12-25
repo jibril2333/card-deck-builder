@@ -79,6 +79,25 @@ test("types and products are unions, and a product's name can hold a comma", asy
   }
 });
 
+test("what is found comes with its price and how much of it there is", async ({
+  request,
+}) => {
+  const api = await client(request);
+  const find = async () => (await api.get("/cards?q=BT1-084")).body;
+  const page = await find();
+  expectContract("CardPage", page);
+  expect(page.items[0]).toMatchObject({
+    code: "BT1-084",
+    market: { price_yen: 300, in_stock: true },
+    collected: 0,
+  });
+
+  const shelf = "/cards/BT1-084/collection";
+  await api.put(shelf, { variant: "", quantity: 2 });
+  expect((await find()).items[0].collected).toBe(2);
+  await api.put(shelf, { variant: "", quantity: 0 });
+});
+
 test("a search can list every printing on its own", async ({ request }) => {
   const DIR = fs.readFileSync("tests/e2e/.datadir", "utf8").trim();
   const db = new Database(path.join(DIR, "digimon.db"));
@@ -106,6 +125,10 @@ test("a search can list every printing on its own", async ({ request }) => {
     expect(found[0].image_url).toBe(found[0].card.image_url);
     // One more than the cards, for the one more printing.
     const cards = (await api.get("/cards?q=BT1-08")).body;
+    const card = cards.items.find(
+      (i: { code: string }) => i.code === "BT1-084",
+    );
+    expect(card.variant_count).toBe(2);
     expect(all.total).toBe(cards.total + 1);
 
     // Owning one printing is not owning the other.
