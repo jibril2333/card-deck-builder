@@ -43,7 +43,7 @@ export const REFRESH_STAGES: RefreshStage[] = [
   },
   {
     id: "sets",
-    scripts: ["scrape-digimon-sets.ts"],
+    scripts: ["scrape-digimon-sets.ts", "scrape-digimon-releases.ts"],
   },
   {
     id: "text",

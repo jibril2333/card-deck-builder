@@ -1344,6 +1344,25 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    id: 45,
+    name: "set_releases — when each pack comes out, announced ones included",
+    up: (db) => {
+      // Not columns on card_sets: that list is what a deck's version can be,
+      // and a pack is only on it once its cards are up.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS set_releases (
+          code         TEXT PRIMARY KEY,  -- 'BT-28'
+          name_ja      TEXT NOT NULL,
+          name_en      TEXT,
+          release_date TEXT NOT NULL,     -- 'YYYY-MM-DD', or 'YYYY-MM'
+          price        INTEGER,           -- yen, tax included
+          image_url    TEXT,
+          page_url     TEXT NOT NULL
+        )
+      `);
+    },
+  },
 ];
 
 export const TARGET_SCHEMA_VERSION = MIGRATIONS.reduce(

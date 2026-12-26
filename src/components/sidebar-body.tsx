@@ -20,7 +20,8 @@ type NavId =
   | "memory"
   | "about"
   | "settings"
-  | "new";
+  | "new"
+  | "upcoming";
 
 /** Order is the sidebar's; the words come from the dictionary. */
 const NAV: { id: NavId; icon: string }[] = [
@@ -36,8 +37,11 @@ const NAV: { id: NavId; icon: string }[] = [
 // card-data panels on the same page. The gate is inside the page, not here.
 const SETTINGS_NAV = { id: "settings" as const, icon: "⚙️" };
 
-// Last, so that nothing above it moved when it was added.
-const NEW_NAV = { id: "new" as const, icon: "🆕" };
+// Last, so that nothing above them moved when they were added.
+const LAST_NAV: typeof NAV = [
+  { id: "new", icon: "🆕" },
+  { id: "upcoming", icon: "📅" },
+];
 
 function hrefFor(id: NavId, game: string): string {
   return id === "search" ? `/${game}` : `/${game}/${id}`;
@@ -57,6 +61,7 @@ function activeFor(pathname: string, game: string): NavId {
   if (pathname.startsWith(`${base}/about`)) return "about";
   if (pathname.startsWith(`${base}/settings`)) return "settings";
   if (pathname.startsWith(`${base}/new`)) return "new";
+  if (pathname.startsWith(`${base}/upcoming`)) return "upcoming";
   return "search"; // /[game], /[game]/card/... and fallbacks
 }
 
@@ -92,8 +97,8 @@ export function SidebarBody({
   // Collection is the current user's own — hide it for anon.
   const base = NAV.filter((n) => loggedIn || n.id !== "collection");
   const items = loggedIn
-    ? [...base, SETTINGS_NAV, NEW_NAV]
-    : [...base, NEW_NAV];
+    ? [...base, SETTINGS_NAV, ...LAST_NAV]
+    : [...base, ...LAST_NAV];
 
   /**
    * The nav, in two forms.
@@ -251,7 +256,7 @@ export function SidebarBody({
               item and the footer past the fold on short viewports (a phone in
               landscape is ~375px tall — the 6th item landed at y=349).
 
-              On a phone held sideways one column shows four of the eight
+              On a phone held sideways one column shows four of the nine
               entries and gives no sign of the rest, so there the drawer is
               wider: two columns, with the footer on one line. */}
           <div className="relative w-64 sideways:w-[28rem] max-w-[80%] h-full bg-[var(--color-card)] border-r border-[var(--color-border)] px-3 py-4 flex flex-col gap-4">

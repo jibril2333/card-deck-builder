@@ -5,6 +5,7 @@ import {
   cardsNewerThan,
   deckVersionOf,
   normalizeSetKey,
+  setKeyOfTitle,
   setKeysForCard,
 } from "@/lib/deck-version";
 
@@ -124,6 +125,20 @@ describe("deckVersionOf", () => {
   it("is null when nothing can be dated", () => {
     expect(deckVersionOf([{ code: "P-001", set_names: "Promo" }], order)).toBeNull();
     expect(deckVersionOf([], order)).toBeNull();
+  });
+});
+
+describe("setKeyOfTitle", () => {
+  it("reads the code wherever the title carries it", () => {
+    expect(setKeyOfTitle("Booster IGNITION OF X [BT-27]")).toBe("BT27");
+    expect(setKeyOfTitle("Limited Card Pack DIGIMON GHOST GAME [LM01]")).toBe("LM1");
+    // How a pack is titled until it is out.
+    expect(setKeyOfTitle("EX-14: EXTRA BOOSTER MALEVOLENT VII")).toBe("EX14");
+  });
+
+  it("finds none in a title without one", () => {
+    expect(setKeyOfTitle("SPECIAL LIMITED SET")).toBeNull();
+    expect(setKeyOfTitle("Survey: 3rd Anniversary Pack")).toBeNull();
   });
 });
 

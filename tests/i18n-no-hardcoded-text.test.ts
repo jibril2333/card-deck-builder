@@ -37,6 +37,7 @@ const ALLOWED: Record<string, string> = {
   "src/lib/scraper/digimon.ts": "parses the official Japanese card list",
   "src/lib/scraper/digimon-cn.ts": "parses the official Chinese feed",
   "src/lib/scraper/pao.ts": "parses the shop's pages",
+  "src/lib/scraper/releases.ts": "parses the official Japanese product page",
   "src/lib/scraper/sanity.ts": "words a real card page must contain",
   "src/lib/db/translations-ddl.ts": "column comments quoting card data",
   "src/lib/db/migrations.ts": "SQL matching stored card text",

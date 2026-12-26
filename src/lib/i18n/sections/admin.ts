@@ -23,7 +23,7 @@ export default section({
     } as Labels,
     stageHint: {
       cards: "发现并导入新卡（含新弹）",
-      sets: "官方卡包列表与发售顺序（卡组版本用）",
+      sets: "官方卡包列表、发售顺序（卡组版本用）与发售日",
       text: "翻译文本 + 中文卡面",
       art: "英/日文异画图",
       keywords: "官方规则里的关键词表",
@@ -34,6 +34,7 @@ export default section({
     scriptLabel: {
       "sync-cards.ts": "卡表",
       "scrape-digimon-sets.ts": "卡包",
+      "scrape-digimon-releases.ts": "发售日",
       "scrape-digimon-metadata.ts": "英文卡表",
       "scrape-digimon-cn.ts": "中文",
       "scrape-digimon-jp.ts": "日文",
@@ -192,7 +193,7 @@ export default section({
     },
     stageHint: {
       cards: "新カード(新弾を含む)の検出と取り込み",
-      sets: "公式のパック一覧と発売順(デッキの環境表示に使用)",
+      sets: "公式のパック一覧、発売順(デッキの環境表示に使用)、発売日",
       text: "翻訳テキスト + 中国語版カード画像",
       art: "英語/日本語のパラレル画像",
       keywords: "公式ルールのキーワード一覧",
@@ -203,6 +204,7 @@ export default section({
     scriptLabel: {
       "sync-cards.ts": "カード一覧",
       "scrape-digimon-sets.ts": "収録パック",
+      "scrape-digimon-releases.ts": "発売日",
       "scrape-digimon-metadata.ts": "英語カード一覧",
       "scrape-digimon-cn.ts": "中国語",
       "scrape-digimon-jp.ts": "日本語",
@@ -361,7 +363,7 @@ export default section({
     },
     stageHint: {
       cards: "Find and import new cards, including new sets",
-      sets: "The official set list and release order (used by a deck's format)",
+      sets: "The official set list, release order (used by a deck's format) and release dates",
       text: "Translated text plus Chinese card images",
       art: "English and Japanese alternate art",
       keywords: "The keyword list from the official rules",
@@ -372,6 +374,7 @@ export default section({
     scriptLabel: {
       "sync-cards.ts": "Card list",
       "scrape-digimon-sets.ts": "Sets",
+      "scrape-digimon-releases.ts": "Release dates",
       "scrape-digimon-metadata.ts": "English card list",
       "scrape-digimon-cn.ts": "Chinese",
       "scrape-digimon-jp.ts": "Japanese",

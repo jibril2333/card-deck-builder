@@ -23,6 +23,8 @@ export const CAPABILITIES = [
   "card_printings",
   /** `GET /cards/new`. */
   "new_cards",
+  /** `GET /sets/upcoming`. */
+  "upcoming_sets",
   /** Shop prices, their trend and the expected price. */
   "card_prices",
   /** Deck list and deck detail, including friends' decks read-only. */

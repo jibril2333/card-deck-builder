@@ -53,6 +53,16 @@ export function setKeysForCard(
   return keys;
 }
 
+/**
+ * The pack one product title names. A title is `Booster IGNITION OF X [BT-27]`,
+ * and `BT-28: BOOSTER ABYSS OF X` until the pack is out.
+ */
+export function setKeyOfTitle(title: string): string | null {
+  return normalizeSetKey(
+    title.match(/\[([^\]]+)\]/)?.[1] ?? title.match(/^([^:]+):/)?.[1],
+  );
+}
+
 export type SetOrder = {
   /** Normalized key → its printed code and position. */
   byKey: Map<string, { code: string; release_order: number }>;
@@ -151,4 +161,16 @@ export function packName(pack: { name_en: string | null }): string {
     /^(Advanced |Extra |Theme )?(Booster|Starter Deck|Limited Card Pack|Limited Pack|Card Set)\s*/i,
     "",
   );
+}
+
+/**
+ * An announced pack's title. There are no Chinese ones, so as elsewhere a
+ * Chinese reader gets the English one, and the Japanese one until there is
+ * an English one.
+ */
+export function upcomingName(
+  pack: { name_ja: string; name_en: string | null },
+  lang: string,
+): string {
+  return lang === "ja" ? pack.name_ja : packName(pack) || pack.name_ja;
 }

@@ -14,7 +14,7 @@ npx tsx scripts/refresh-daemon.ts --once cards
 ## Stages
 
 `src/lib/refresh-stages.ts` is the list, in run order: `cards` (new cards) ·
-`sets` · `text` (en, zh, ja, then the reconcile step) · `art` (en and ja alt
+`sets` (the pack list, then release dates) · `text` (en, zh, ja, then the reconcile step) · `art` (en and ja alt
 arts) · `keywords` · `rulings` · `prices` (both shops at once, with the kana
 readings; about an hour) · `restrictions`.
 

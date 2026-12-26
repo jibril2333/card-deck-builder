@@ -9,7 +9,7 @@ The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/accounts` (POST),
 `/account`, `/account/password` (PUT), `/account/passkeys/{id}` (DELETE),
 `/account/export`, `/account/import` (POST), `/cards`, `/cards/filters`,
 `/cards/printings`, `/cards/new`, `/cards/details`, `/cards/{id}`, `/cards/{id}/prices` (GET/PATCH),
-`/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`, `/decks`
+`/cards/{id}/collection` (GET/PUT), `/collection`, `/sets`, `/sets/upcoming`, `/decks`
 (GET/POST), `/decks/import` (POST), `/decks/order` (PUT), `/decks/missing`,
 `/decks/{id}` (GET/PATCH/DELETE), `/decks/{id}/cards/{card_id}` (PUT),
 `/decks/{id}/export`, `/decks/{id}/stats`, `/decks/{id}/insights`,

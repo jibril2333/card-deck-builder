@@ -179,6 +179,37 @@ test("new cards come latest day first, with whole days counted", async ({
   expect(last.body.items[0].card.code).toBe("ZZ3-003");
 });
 
+test("packs not out yet come soonest first, with their known cards", async ({
+  request,
+}) => {
+  const api = await client(request);
+  const { status, body } = await api.get("/sets/upcoming?lang=zh");
+  expect(status).toBe(200);
+  expectContract("UpcomingSetList", body);
+  expect(body.items).toMatchObject([
+    {
+      code: "BT-01",
+      name: "NEW EVOLUTION",
+      release_date: "2099-01-23",
+      price_yen: 240,
+      card_count: 1,
+      set_names: ["BT-01: E2E"],
+    },
+    // Without an English title the Japanese one stands in.
+    { code: "ST-99", name: "アドバンスデッキ テスト", card_count: 0, set_names: [] },
+    // Only a month: after the dated ones in it.
+    { code: "ST-98", release_date: "2099-03", price_yen: null },
+  ]);
+
+  const found = await api.get(
+    `/cards?set=${encodeURIComponent(body.items[0].set_names[0])}`,
+  );
+  expect(codes(found.body)).toEqual(["BT1-009"]);
+
+  const ja = await api.get("/sets/upcoming?lang=ja");
+  expect(ja.body.items[0].name).toBe("ブースターパック NEW EVOLUTION");
+});
+
 test("a card's prices: quotes, trend, and the reader's own", async ({
   request,
 }) => {

@@ -253,6 +253,15 @@ const SEED_SETS: [string, string, number][] = [
   ["BT-01", "ブースターパック NEW EVOLUTION【BT-01】", 90],
 ];
 
+/** Code, Japanese and English title, date, price. The first two are out. */
+const SEED_RELEASES: [string, string, string | null, string, number | null][] = [
+  ["ZZ-03", "テストブースター", null, "2020-01-25", 220],
+  ["ZZ-04", "テストパック", null, "2020-02", 220],
+  ["ST-98", "スタートデッキ テスト", null, "2099-03", null],
+  ["ST-99", "アドバンスデッキ テスト", null, "2099-03-06", 3600],
+  ["BT-01", "ブースターパック NEW EVOLUTION", "BOOSTER NEW EVOLUTION", "2099-01-23", 240],
+];
+
 /** One trigger with two partners, mirroring the real Chaosmon: Valdur Arm row. */
 const SEED_PAIRS: [string, string][] = [
   ["ZZ2-001", "ZZ2-010"],
@@ -520,6 +529,19 @@ export function seedDigimonDb(dbPath: string): void {
     );
     for (const [code, name, order] of SEED_SETS)
       insertSet.run(code, name, order);
+
+    // The same for set_releases and migration 45.
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS set_releases (
+        code TEXT PRIMARY KEY, name_ja TEXT NOT NULL, name_en TEXT,
+        release_date TEXT NOT NULL, price INTEGER, image_url TEXT,
+        page_url TEXT NOT NULL
+      )`);
+    const insertRelease = db.prepare(
+      `INSERT INTO set_releases (code, name_ja, name_en, release_date, price, page_url)
+       VALUES (?, ?, ?, ?, ?, 'https://example.com/products/')`,
+    );
+    for (const release of SEED_RELEASES) insertRelease.run(...release);
 
     const insertRestriction = db.prepare(
       `INSERT INTO card_restrictions (source, identity, status, max_count)

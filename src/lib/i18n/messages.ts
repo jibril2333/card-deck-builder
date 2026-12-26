@@ -26,12 +26,14 @@ import pool from "./sections/pool";
 import restrictions from "./sections/restrictions";
 import search from "./sections/search";
 import tile from "./sections/tile";
+import upcoming from "./sections/upcoming";
 
 const SECTIONS = {
   common,
   nav,
   filters,
   search,
+  upcoming,
   card,
   addToDeck,
   tile,

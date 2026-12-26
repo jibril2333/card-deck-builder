@@ -17,6 +17,7 @@ import type { CardTranslation } from "./translations-ddl";
 import type { CardRuling } from "./rulings-ddl";
 import type { CardLang } from "../card-lang";
 import { splitSetNames } from "../card-sets";
+import { normalizeSetKey, setKeyOfTitle } from "../deck-version";
 
 const db = () => getDB("digimon");
 
@@ -1002,6 +1003,61 @@ export function listCardSets(): {
     const m = k.match(/^([A-Z]+)0*(\d+)$/);
     const alt = m ? `${m[1]}${m[2].padStart(2, "0")}` : k;
     return { ...s, name_en: en.get(k) ?? en.get(alt) ?? null };
+  });
+}
+
+export type UpcomingSet = {
+  code: string;
+  name_ja: string;
+  name_en: string | null;
+  /** 'YYYY-MM-DD', or 'YYYY-MM' when only the month is announced. */
+  release_date: string;
+  price: number | null;
+  image_url: string | null;
+  page_url: string;
+  /** Its cards that are already in the library. */
+  card_count: number;
+  /** What to filter `set_names` by to see those cards. */
+  set_names: string[];
+};
+
+/**
+ * The packs not out yet, soonest first. The dates are Japan's, so "today" is
+ * too; a pack with only a month counts until that month is over, and comes
+ * after the dated ones in it.
+ */
+export function listUpcomingSets(): UpcomingSet[] {
+  const sets = db()
+    .prepare(
+      `SELECT * FROM set_releases
+        WHERE CASE length(release_date)
+                WHEN 7 THEN release_date >= strftime('%Y-%m', 'now', '+9 hours')
+                ELSE release_date > date('now', '+9 hours')
+              END
+        ORDER BY substr(release_date || '-99', 1, 10), code`,
+    )
+    .all() as Omit<UpcomingSet, "card_count" | "set_names">[];
+  if (sets.length === 0) return [];
+
+  const printed = db()
+    .prepare(
+      `SELECT set_names, COUNT(*) AS n FROM cards
+        WHERE set_names <> '' GROUP BY set_names`,
+    )
+    .all() as { set_names: string; n: number }[];
+  return sets.map((s) => {
+    const key = normalizeSetKey(s.code);
+    const names = new Set<string>();
+    let count = 0;
+    for (const p of printed) {
+      const own = splitSetNames(p.set_names).filter(
+        (title) => setKeyOfTitle(title) === key,
+      );
+      if (own.length === 0) continue;
+      count += p.n;
+      for (const title of own) names.add(title);
+    }
+    return { ...s, card_count: count, set_names: [...names] };
   });
 }
 
