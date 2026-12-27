@@ -23,64 +23,89 @@ describe("buildRefreshNotification", () => {
     expect(buildRefreshNotification({}, opts)).toBeNull();
   });
 
-  it("summarises an ordinary run", () => {
+  const names = (n: number) =>
+    Array.from({ length: n }, (_, i) => `BT1-0${10 + i} 亚古兽`);
+
+  it("names the new cards, then counts the rest", () => {
     const note = buildRefreshNotification(
-      { cardsAdded: 3, translationsAdded: 40, fieldsChanged: 2, total: 45 },
-      { ...opts, cardsBefore: 4370, cardsAfter: 4373 },
+      {
+        cardsAdded: 2,
+        translationsAdded: 30,
+        translationsChanged: 10,
+        fieldsChanged: 2,
+        artAdded: { ja: 12, en: 3 },
+        total: 44,
+      },
+      { ...opts, details: { newCards: names(2), banlist: [] } },
     )!;
-    expect(note.title).toBe("卡表更新");
-    expect(note.body).toContain("新卡 3");
-    expect(note.body).toContain("新译文 40");
-    expect(note.body).toContain("卡片总数 4370 → 4373");
+    expect(note.title).toBe("新卡 2 张");
+    expect(note.body).toBe(
+      "BT1-010 亚古兽\nBT1-011 亚古兽\n译文 40 处 · 卡片资料 2 处 · 新卡图 15 张",
+    );
     expect(note.priority).toBe(3);
+    expect(note.warning).toBe(false);
   });
 
-  it("opens the new cards when there are any, the settings otherwise", () => {
+  it("cuts a long list and says how many are left", () => {
+    const lines = buildRefreshNotification(
+      { cardsAdded: 18, total: 18 },
+      { ...opts, details: { newCards: names(18), banlist: [] } },
+    )!.body.split("\n");
+    expect(lines).toHaveLength(9);
+    expect(lines[8]).toBe("另有 10 张");
+  });
+
+  it("counts the new cards when their names could not be read", () => {
+    const note = buildRefreshNotification({ cardsAdded: 3, total: 3 }, opts)!;
+    expect(note.body).toBe("新卡 3 张");
+  });
+
+  it("says so when only the cards' data moved", () => {
+    const note = buildRefreshNotification({ fieldsChanged: 1, total: 1 }, opts)!;
+    expect(note.title).toBe("卡片资料更新");
+    // Counts that are zero are left out.
+    expect(note.body).toBe("卡片资料 1 处");
+  });
+
+  it("opens the page for what the title says", () => {
     const click = (
       summary: Parameters<typeof buildRefreshNotification>[0],
-      siteUrl = SITE,
-    ) => buildRefreshNotification(summary, { ...opts, siteUrl })!.click;
+      over: Partial<Parameters<typeof buildRefreshNotification>[1]> = {},
+    ) => buildRefreshNotification(summary, { ...opts, ...over })!.click;
     expect(click({ cardsAdded: 3, total: 3 })).toBe(`${SITE}/digimon/new`);
     expect(click({ cardsAdded: 3, restrictions: 1, total: 4 })).toBe(
-      `${SITE}/digimon/new`,
+      `${SITE}/digimon/restrictions`,
     );
+    expect(
+      click({ cardsAdded: 3, total: 3 }, { outcome: "partial", failures: [cn] }),
+    ).toBe(ADMIN);
     expect(click({ cardsAdded: 0, fieldsChanged: 2, total: 2 })).toBe(ADMIN);
-    expect(click({ cardsAdded: 3, total: 3 }, "")).toBe("");
+    expect(click({ cardsAdded: 3, total: 3 }, { siteUrl: "" })).toBe("");
   });
 
   it("leads with a banlist move and raises the priority", () => {
     const note = buildRefreshNotification(
-      { restrictions: 2, pairs: 1, total: 3 },
-      opts,
+      { cardsAdded: 5, restrictions: 1, pairs: 1, total: 7 },
+      {
+        ...opts,
+        outcome: "partial",
+        failures: [cn],
+        details: {
+          newCards: names(5),
+          banlist: [
+            { card: "BT1-010 亚古兽", before: null, after: "banned" },
+            { card: "A", with: "B", banned: true },
+          ],
+        },
+      },
     )!;
-    expect(note.title).toBe("卡表更新 · 禁限变动 3");
+    expect(note.title).toBe("禁限变动 2 项");
+    expect(note.body).toBe(
+      "BT1-010 亚古兽 无限制 → 禁止\nA + B 禁止同组\n" +
+        "中文 更新失败:page 1: HTTP 504\n新卡 5 张",
+    );
     expect(note.priority).toBe(4);
-    expect(note.tags).toContain("rotating_light");
-    // Spelled out, because "禁限 2" alone doesn't tell you a deck may now be
-    // illegal.
-    expect(note.body).toContain("受影响的卡组");
-  });
-
-  it("leaves out the counts that are zero", () => {
-    const note = buildRefreshNotification({ cardsAdded: 1, total: 1 }, opts)!;
-    expect(note.body).not.toContain("译文");
-    expect(note.body).not.toContain("禁限");
-  });
-
-  it("doesn't print a card total that didn't move", () => {
-    const note = buildRefreshNotification(
-      { fieldsChanged: 1, total: 1 },
-      { ...opts, cardsBefore: 4370, cardsAfter: 4370 },
-    )!;
-    expect(note.body).not.toContain("卡片总数");
-  });
-
-  it("counts new artwork per language", () => {
-    const note = buildRefreshNotification(
-      { artAdded: { ja: 12, en: 3 }, total: 15 },
-      opts,
-    )!;
-    expect(note.body).toContain("新卡图 ja 12/en 3");
+    expect(note.warning).toBe(true);
   });
 
   const cn = {
@@ -93,14 +118,19 @@ describe("buildRefreshNotification", () => {
   it("names what failed, with the reason, beside what did update", () => {
     const note = buildRefreshNotification(
       { cardsAdded: 5, total: 5 },
-      { ...opts, outcome: "partial", failures: [cn, pao] },
+      {
+        ...opts,
+        outcome: "partial",
+        failures: [cn, pao],
+        details: { newCards: names(5), banlist: [] },
+      },
     )!;
-    expect(note.title).toBe("卡表更新 · 失败 2 项");
+    expect(note.title).toBe("更新失败 2 项");
     expect(note.body).toBe(
-      "新卡 5\n失败:中文(page 1: HTTP 504)\n失败:PAO(exit 1)",
+      "中文 更新失败:page 1: HTTP 504\nPAO 更新失败:exit 1\n新卡 5 张",
     );
     expect(note.priority).toBe(4);
-    expect(note.click).toBe(`${SITE}/digimon/new`);
+    expect(note.warning).toBe(true);
   });
 
   it("sends a failure even when nothing else changed", () => {
@@ -108,16 +138,8 @@ describe("buildRefreshNotification", () => {
       { total: 0 },
       { ...opts, outcome: "partial", failures: [cn] },
     )!;
-    expect(note.body).toBe("失败:中文(page 1: HTTP 504)");
+    expect(note.body).toBe("中文 更新失败:page 1: HTTP 504");
     expect(note.click).toBe(ADMIN);
-  });
-
-  it("keeps the ban list in the title when a source failed too", () => {
-    const note = buildRefreshNotification(
-      { restrictions: 1, total: 1 },
-      { ...opts, outcome: "partial", failures: [cn] },
-    )!;
-    expect(note.title).toBe("卡表更新 · 禁限变动 1 · 失败 1 项");
   });
 
   it("reports a run that updated nothing at max priority", () => {
@@ -125,8 +147,8 @@ describe("buildRefreshNotification", () => {
       {},
       { ...opts, outcome: "failed", failures: [cn] },
     )!;
-    expect(note.title).toBe("卡表更新失败");
-    expect(note.body).toBe("失败:中文(page 1: HTTP 504)");
+    expect(note.title).toBe("全部更新失败");
+    expect(note.body).toBe("中文 更新失败:page 1: HTTP 504");
     expect(note.priority).toBe(5);
   });
 });
@@ -181,8 +203,6 @@ describe("notify-refresh.ts", () => {
   const FAILED = [
     "failed",
     "{}",
-    "10",
-    "10",
     JSON.stringify([
       { stage: "restrictions", script: "scrape-restrictions.ts", reason: "HTTP 503" },
     ]),
@@ -264,14 +284,16 @@ describe("notify-refresh.ts", () => {
 
   it("posts the notification as JSON, with the topic split off the URL", async () => {
     const { body, auth, url } = await run(
-      ["ok", JSON.stringify({ restrictions: 1, total: 1 }), "10", "12"],
+      ["ok", JSON.stringify({ restrictions: 1, total: 1 })],
       {},
     );
     expect(url).toBe("/");
     expect(auth).toBe("Bearer tk_test");
     expect(body).toMatchObject({
       topic: "dcg",
-      title: "卡表更新 · 禁限变动 1",
+      // Who it is from comes first, on every message.
+      title: "DCG Deck · 禁限变动 1 项",
+      tags: ["t-rex"],
       priority: 4,
     });
     // The point of the JSON form: this survives as UTF-8.
@@ -293,10 +315,11 @@ describe("notify-refresh.ts", () => {
   });
 
   it("reports the failures even when the summary is lost", async () => {
-    const { body } = await run(["partial", "not json at all", "", "", FAILED[4]], {});
+    const { body } = await run(["partial", "not json at all", FAILED[2]], {});
     expect(body).toMatchObject({
-      title: "卡表更新 · 失败 1 项",
-      message: "失败:禁限(HTTP 503)",
+      title: "DCG Deck · 更新失败 1 项",
+      message: "禁限 更新失败:HTTP 503",
+      tags: ["t-rex", "warning"],
       priority: 4,
     });
   });
@@ -326,6 +349,51 @@ describe("notify-refresh.ts", () => {
     expect(out).toMatch(/ntfy/);
     fs.rmSync(quiet, { recursive: true, force: true });
   });
+
+  /** The names come out of the changelog that the run itself wrote. */
+  it("names the changed cards from the refreshed database", async () => {
+    const data = fs.mkdtempSync(path.join(os.tmpdir(), "cdb-ntfy-names-"));
+    const cardsDb = path.join(data, "cards.db");
+    seedDigimonDb(cardsDb);
+    const db = new Database(cardsDb);
+    db.exec(`
+      DELETE FROM refresh_changes;
+      INSERT OR REPLACE INTO card_translations (code, lang, name) VALUES
+        ('BT1-001', 'zh', '亚古兽'), ('BT1-084', 'ja', 'オメガモン');
+      INSERT INTO refresh_changes (run_at, kind, code, before, after) VALUES
+        ('cards', 'card_added', 'BT1-001', NULL, 'English'),
+        ('cards', 'field_changed', 'BT1-084', '1', '2'),
+        ('bans', 'restriction_added', 'BT1-001', NULL, 'banned'),
+        ('bans', 'restriction_changed', 'BT1-084', 'banned', 'limited_1'),
+        ('bans', 'restriction_removed', 'XX-1', 'limited_2', NULL),
+        ('bans', 'pair_added', 'BT1-001', NULL, 'BT1-084'),
+        ('bans', 'pair_removed', 'BT1-001', 'BT1-084', NULL);
+    `);
+    db.close();
+    const push = async (summary: object) =>
+      (await run(["ok", JSON.stringify(summary)], { CDB_DIGIMON_DB: cardsDb }))
+        .body;
+
+    expect(
+      await push({ runAt: "cards", cardsAdded: 1, fieldsChanged: 1, total: 2 }),
+    ).toMatchObject({
+      title: "DCG Deck · 新卡 1 张",
+      message: "BT1-001 亚古兽\n卡片资料 1 处",
+    });
+    expect(
+      await push({ runAt: "bans", restrictions: 3, pairs: 2, total: 5 }),
+    ).toMatchObject({
+      title: "DCG Deck · 禁限变动 5 项",
+      message: [
+        "BT1-001 亚古兽 无限制 → 禁止",
+        "BT1-084 オメガモン 禁止 → 限 1 张",
+        "XX-1 限 2 张 → 无限制",
+        "BT1-001 亚古兽 + BT1-084 オメガモン 禁止同组",
+        "BT1-001 亚古兽 + BT1-084 オメガモン 解除禁止同组",
+      ].join("\n"),
+    });
+    fs.rmSync(data, { recursive: true, force: true });
+  }, 30_000);
 
   /**
    * Whose missing cards, from real databases: an administrator's starred decks
@@ -372,7 +440,9 @@ describe("notify-refresh.ts", () => {
     };
     const quietRun = ["ok", JSON.stringify({ total: 0 })];
     const first = await run(quietRun, env);
-    expect(first.body).toMatchObject({ title: "缺卡降价 1 种" });
+    expect(first.body).toMatchObject({
+      title: "DCG Deck · 缺卡降价 1 种",
+    });
     // No address saved on the settings page, so there is nothing to open.
     expect(first.body).not.toHaveProperty("click");
     const message = (first.body as { message: string }).message;

@@ -2,7 +2,7 @@
  * Push a refresh result to ntfy.
  *
  *   npx tsx scripts/notify-refresh.ts <ok|partial|failed> '<summary json>' \
- *     [cardsBefore] [cardsAfter] ['<failures json>']
+ *     ['<failures json>']
  *
  * Called by the refresh daemon at the very end of a run. It NEVER fails the
  * refresh: a scraped, validated, swapped-in database is not worth throwing
@@ -26,6 +26,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { adminEmails } from "../src/lib/auth/admin-emails";
 import { localDay } from "../src/lib/db/price-history";
+import { readRefreshDetails } from "../src/lib/db/refresh-details";
 import { listWatchedCards } from "../src/lib/db/watched-cards";
 import { GAMES } from "../src/lib/games";
 import { readJsonFile } from "../src/lib/json-file";
@@ -36,6 +37,7 @@ import {
   buildRefreshNotification,
   sendNtfy,
   type Notification,
+  type RefreshDetails,
   type RefreshSummary,
 } from "../src/lib/refresh-notify";
 import type { RefreshFailure, RefreshOutcome } from "../src/lib/refresh-result";
@@ -132,6 +134,25 @@ async function sendPriceDrops(siteUrl: string): Promise<void> {
   fs.renameSync(`${file}.tmp`, file);
 }
 
+/** The changed cards by name; without them the message still has the counts. */
+function loadDetails(summary: RefreshSummary): RefreshDetails | undefined {
+  if (!summary.runAt || !summary.total) return undefined;
+  try {
+    const db = new Database(GAMES.digimon.dbPath, {
+      readonly: true,
+      fileMustExist: true,
+    });
+    try {
+      return readRefreshDetails(db, summary.runAt);
+    } finally {
+      db.close();
+    }
+  } catch (e) {
+    console.error(`[ntfy] details: ${(e as Error).message}`);
+    return undefined;
+  }
+}
+
 /** One of the daemon's JSON arguments; unreadable is logged and empty. */
 function parseArg<T>(name: string, raw: string | undefined, empty: T): T {
   if (!raw) return empty;
@@ -145,7 +166,7 @@ function parseArg<T>(name: string, raw: string | undefined, empty: T): T {
 
 async function main() {
   const siteUrl = loadConfig().siteUrl ?? "";
-  const [kind, summaryArg, before, after, failuresArg] = process.argv.slice(2);
+  const [kind, summaryArg, failuresArg] = process.argv.slice(2);
 
   // Source health goes out whatever the outcome, and before the run's own
   // result: a script that failed outright is the loud case, and the quiet one
@@ -162,22 +183,19 @@ async function main() {
 
   if (kind !== "ok" && kind !== "partial" && kind !== "failed") {
     console.error(
-      "usage: notify-refresh.ts <ok|partial|failed> '<summary json>' [before] [after] ['<failures json>']",
+      "usage: notify-refresh.ts <ok|partial|failed> '<summary json>' ['<failures json>']",
     );
     return;
   }
   const outcome: RefreshOutcome = kind;
 
-  const note = buildRefreshNotification(
-    parseArg<RefreshSummary>("summary", summaryArg, {}),
-    {
-      outcome,
-      failures: parseArg<RefreshFailure[]>("failures", failuresArg, []),
-      cardsBefore: before ? Number(before) : undefined,
-      cardsAfter: after ? Number(after) : undefined,
-      siteUrl,
-    },
-  );
+  const summary = parseArg<RefreshSummary>("summary", summaryArg, {});
+  const note = buildRefreshNotification(summary, {
+    outcome,
+    failures: parseArg<RefreshFailure[]>("failures", failuresArg, []),
+    details: loadDetails(summary),
+    siteUrl,
+  });
   if (!note) {
     console.error("[ntfy] nothing changed — not sending");
     return;

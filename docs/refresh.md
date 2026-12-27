@@ -118,15 +118,20 @@ cards have text), not a flow (how many changed). A run narrowed by `--only`,
 `scripts/notify-refresh.ts` pushes at the end of a run. The message is built in
 `src/lib/refresh-notify.ts`.
 
-- **The data changed.** A ban list change raises the priority and leads the
-  title, because it can make an existing deck illegal. A run that changed
-  nothing sends nothing. With new cards in it, a tap opens `/digimon/new`,
-  which lists cards by the day they were added; otherwise the settings page.
+- **The data changed.** New cards and ban list moves are named, up to eight
+  lines; the rest is counted. A run that changed nothing sends nothing.
 - **A source failed.** One line per source with its reason, in the same message
   as what the others changed. It is sent even when nothing changed. The highest
   priority is for a run in which every source failed.
 - **A source changed level**, including its recovery.
 - **A missing card got cheaper.** See [prices.md](prices.md#price-drops).
+
+Every title is `DCG Deck · <what happened>` behind the site's emoji
+(`SITE_SHORT_NAME` and `SITE_NTFY_TAG` in `src/lib/site.ts`), which `sendNtfy`
+adds, so that pushes from several projects can be told apart on one screen. The
+only other emoji is ⚠️, for something broken. A title names one thing — a ban
+list change before a failure, a failure before new cards — and a tap opens the
+page for it.
 
 Everything is set in 设置 → 更新通知 and stored in `ntfy.json` (0600): server,
 topic, token, 通知跳转网址 and the drop alert. The scripts that send have no

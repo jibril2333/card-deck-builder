@@ -5,3 +5,6 @@
  */
 export const SITE_NAME = "DCG Deck Builder";
 export const SITE_SHORT_NAME = "DCG Deck";
+
+/** The ntfy tag that opens every notification: an emoji no other project uses. */
+export const SITE_NTFY_TAG = "t-rex";

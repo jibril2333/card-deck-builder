@@ -35,7 +35,7 @@ import {
   type BackupConfig,
 } from "../src/lib/backup-config";
 import { parseNtfyConfig, EMPTY_NTFY } from "../src/lib/ntfy-config";
-import { sendNtfy } from "../src/lib/refresh-notify";
+import { adminLink, sendNtfy } from "../src/lib/refresh-notify";
 import { readJsonFile } from "../src/lib/json-file";
 
 const DATA_DIR = process.env.CDB_DATA_DIR ?? "/app/data.nosync";
@@ -213,8 +213,8 @@ async function notify(title: string, body: string) {
       title,
       body,
       priority: 4,
-      tags: ["floppy_disk"],
-      click: cfg.siteUrl ?? "",
+      warning: true,
+      click: adminLink(cfg.siteUrl),
     });
   } catch {
     /* unreachable — never a reason to stop replicating */
@@ -340,9 +340,8 @@ function startChild(yaml: string) {
     if (recentCrashes.length >= CRASH_LIMIT && !crashNotified) {
       crashNotified = true;
       void notify(
-        "备份停了",
-        `Litestream 在 10 分钟内退出了 ${recentCrashes.length} 次,备份已经停止。` +
-          `最近一次退出码 ${code ?? "-"}。`,
+        "备份已停止",
+        `Litestream 10 分钟内退出 ${recentCrashes.length} 次,最近一次退出码 ${code ?? "-"}`,
       );
     }
   });
@@ -524,7 +523,7 @@ function tick() {
     stopChild();
     if (status.message !== blocked) {
       log(blocked);
-      void notify("备份没在跑", blocked);
+      void notify("备份未运行", blocked);
     }
     status = {
       ...status,

@@ -128,10 +128,12 @@ describe("the notification", () => {
       { adminUrl: "https://x/admin" },
     )!;
     expect(note.priority).toBe(5);
-    expect(note.title).toContain("没有结果");
-    expect(note.body).toContain("cardrush 0(过去 4400)");
-    // The part the numbers don't say.
-    expect(note.body).toContain("抓取没有报错");
+    expect(note.title).toBe("抓取没有结果 · cardrush");
+    expect(note.warning).toBe(true);
+    // The last line is the part the numbers don't say.
+    expect(note.body).toBe(
+      "cardrush 0 条(过去 4,400 条)\n抓取未报错,可能是来源页面改版",
+    );
   });
 
   it("is quieter for a drop than for a death", () => {
@@ -147,8 +149,9 @@ describe("the notification", () => {
     const note = buildHealthNotification([h({ level: "ok", was: "dead" })], {
       adminUrl: "https://x/admin",
     })!;
-    expect(note.title).toBe("抓取来源恢复");
-    expect(note.body).toContain("恢复了");
+    expect(note.title).toBe("抓取恢复 · cardrush");
+    expect(note.body).toBe("cardrush 4,400 条,已恢复");
+    expect(note.warning).toBe(false);
     expect(note.priority).toBe(3);
   });
 
@@ -160,6 +163,7 @@ describe("the notification", () => {
       ],
       { adminUrl: "https://x/admin" },
     )!;
+    expect(note.title).toBe("抓取没有结果 · cardrush");
     expect(note.body.split("\n")[0]).toContain("cardrush");
   });
 });
@@ -167,10 +171,10 @@ describe("the notification", () => {
 describe("describeHealth", () => {
   it("writes one line a person can act on", () => {
     expect(describeHealth(h({ ok: 0, level: "dead", was: "ok" }))).toBe(
-      "✗ cardrush 0(过去 4400)",
+      "cardrush 0 条(过去 4,400 条)",
     );
     expect(describeHealth(h({ ok: 2200, level: "warn", was: "ok" }))).toBe(
-      "! cardrush 2200(过去 4400,50%)",
+      "cardrush 2,200 条(过去 4,400 条,50%)",
     );
   });
 });

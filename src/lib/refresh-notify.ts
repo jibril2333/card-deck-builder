@@ -12,6 +12,11 @@
  *
  * A run that changed nothing sends nothing. That's most weeks, and a weekly
  * "no news" notification is how people learn to swipe the channel away.
+ *
+ * The phone gets pushes from several projects on one screen, so each of them
+ * says who it is first: the site's emoji and its name, then the one thing the
+ * message is about. `sendNtfy` puts those on, so no message can go without.
+ * The body holds the items, one per line.
  */
 
 import admin from "./i18n/sections/admin";
@@ -19,6 +24,7 @@ import { ntfyReady, type NtfyConfig } from "./ntfy-config";
 import { formatPrice } from "./price-format";
 import type { PriceDrop } from "./price-watch";
 import type { RefreshFailure, RefreshOutcome } from "./refresh-result";
+import { SITE_NTFY_TAG, SITE_SHORT_NAME } from "./site";
 
 /** The JSON summary `diff-refresh.ts` prints on its last stdout line. */
 export type RefreshSummary = {
@@ -34,26 +40,64 @@ export type RefreshSummary = {
   total?: number;
 };
 
+/** One card's status before and after, or two cards that may not meet. */
+type BanlistChange =
+  | { card: string; before: string | null; after: string | null }
+  | { card: string; with: string; banned: boolean };
+
+/** What a run changed, with the cards written as "code name". */
+export type RefreshDetails = {
+  newCards: string[];
+  banlist: BanlistChange[];
+};
+
 export type Notification = {
+  /** What happened, without the site's name. */
   title: string;
   body: string;
   /** ntfy priority: 1 min … 5 max. */
   priority: number;
-  tags: string[];
+  /** Something is broken: marked with ⚠️. */
+  warning?: boolean;
   /** What a tap opens. Empty = no link. */
   click: string;
 };
 
 const n = (v: number | undefined) => v ?? 0;
 
+/** Past this the list is longer than a phone shows without opening it. */
+const MAX_LINES = 8;
+
+function capped(lines: string[], unit: string): string[] {
+  if (lines.length <= MAX_LINES) return lines;
+  return [
+    ...lines.slice(0, MAX_LINES),
+    `另有 ${lines.length - MAX_LINES} ${unit}`,
+  ];
+}
+
+/** How a ban list status reads; a card that is not on the list has none. */
+function status(raw: string | null): string {
+  if (raw === null) return "无限制";
+  if (raw === "banned") return "禁止";
+  const limit = /^limited_(\d+)$/.exec(raw);
+  return limit ? `限 ${limit[1]} 张` : raw;
+}
+
+function banlistLine(c: BanlistChange): string {
+  return "with" in c
+    ? `${c.card} + ${c.with} ${c.banned ? "禁止同组" : "解除禁止同组"}`
+    : `${c.card} ${status(c.before)} → ${status(c.after)}`;
+}
+
 /**
  * The notification for a finished run, or `null` when there's nothing to say.
- * Banlist moves lead — they're the only change here that can make a legal deck
- * illegal — and they raise the priority so the phone actually rings.
  *
- * What failed goes into the same message, one line per source with its reason:
- * the other sources were updated all the same, and a night has one result. Any
- * failure is sent even when nothing changed, because silence there is the
+ * The title names one thing, the most pressing: a banlist move, because it can
+ * make a legal deck illegal, then a failure, then new cards. A tap opens the
+ * page for that thing. Whatever else the run did is in the body.
+ *
+ * Any failure is sent even when nothing changed, because silence there is the
  * actual problem.
  */
 export function buildRefreshNotification(
@@ -61,72 +105,71 @@ export function buildRefreshNotification(
   opts: {
     outcome: RefreshOutcome;
     failures: RefreshFailure[];
-    cardsBefore?: number;
-    cardsAfter?: number;
+    details?: RefreshDetails;
     siteUrl: string;
   },
 ): Notification | null {
-  const { outcome, failures } = opts;
+  const { outcome, failures, siteUrl } = opts;
   const banlist = n(summary.restrictions) + n(summary.pairs);
-  const total = n(summary.total);
-  if (total === 0 && failures.length === 0) return null;
+  const added = n(summary.cardsAdded);
+  if (n(summary.total) === 0 && failures.length === 0) return null;
 
-  const bits: string[] = [];
-  const add = (label: string, v: number | undefined) => {
-    if (n(v) > 0) bits.push(`${label} ${v}`);
-  };
-  add("新卡", summary.cardsAdded);
-  add("卡片消失", summary.cardsRemoved);
-  add("字段改动", summary.fieldsChanged);
-  add("新译文", summary.translationsAdded);
-  add("译文改动", summary.translationsChanged);
-  add("禁限", summary.restrictions);
-  add("禁卡组合", summary.pairs);
-
-  const art = Object.entries(summary.artAdded ?? {})
-    .filter(([, v]) => v > 0)
-    .map(([lang, v]) => `${lang} ${v}`);
-  if (art.length) bits.push(`新卡图 ${art.join("/")}`);
-
-  const lines = bits.length ? [bits.join(" · ")] : [];
-  if (
-    opts.cardsBefore !== undefined &&
-    opts.cardsAfter !== undefined &&
-    opts.cardsAfter !== opts.cardsBefore
-  ) {
-    lines.push(`卡片总数 ${opts.cardsBefore} → ${opts.cardsAfter}`);
-  }
+  let title: string;
+  let click: string;
   if (banlist > 0) {
-    // Said in words, because the number alone doesn't tell you it's the one
-    // that can cost you a deck.
-    lines.push("禁限表有变动 —— 受影响的卡组会在卡组页上标出来");
-  }
-  for (const f of failures) {
-    lines.push(`失败:${admin.zh.scriptLabel[f.script] ?? f.script}(${f.reason})`);
+    title = `禁限变动 ${banlist} 项`;
+    click = pageLink(siteUrl, "restrictions");
+  } else if (failures.length > 0) {
+    title =
+      outcome === "failed" ? "全部更新失败" : `更新失败 ${failures.length} 项`;
+    click = adminLink(siteUrl);
+  } else if (added > 0) {
+    title = `新卡 ${added} 张`;
+    click = pageLink(siteUrl, "new");
+  } else {
+    title = "卡片资料更新";
+    click = adminLink(siteUrl);
   }
 
-  const title = [outcome === "failed" ? "卡表更新失败" : "卡表更新"];
-  if (banlist > 0) title.push(`禁限变动 ${banlist}`);
-  if (outcome === "partial") title.push(`失败 ${failures.length} 项`);
+  const lines = capped((opts.details?.banlist ?? []).map(banlistLine), "项");
+  for (const f of failures) {
+    lines.push(
+      `${admin.zh.scriptLabel[f.script] ?? f.script} 更新失败:${f.reason}`,
+    );
+  }
+  // By name when they are what the message is about, as a count otherwise.
+  const names = opts.details?.newCards ?? [];
+  const listed = names.length > 0 && banlist === 0 && failures.length === 0;
+  if (listed) lines.push(...capped(names, "张"));
+
+  const counts: string[] = [];
+  const count = (label: string, v: number, unit: string) => {
+    if (v > 0) counts.push(`${label} ${v} ${unit}`);
+  };
+  if (!listed) count("新卡", added, "张");
+  count("消失的卡", n(summary.cardsRemoved), "张");
+  count(
+    "译文",
+    n(summary.translationsAdded) + n(summary.translationsChanged),
+    "处",
+  );
+  count("卡片资料", n(summary.fieldsChanged), "处");
+  count(
+    "新卡图",
+    Object.values(summary.artAdded ?? {}).reduce((sum, v) => sum + v, 0),
+    "张",
+  );
+  if (counts.length) lines.push(counts.join(" · "));
 
   return {
-    title: title.join(" · "),
+    title,
     body: lines.join("\n"),
-    priority: outcome === "failed" ? 5 : banlist > 0 || outcome === "partial" ? 4 : 3,
-    tags: [
-      ...(failures.length ? ["warning"] : []),
-      ...(banlist > 0 ? ["rotating_light"] : []),
-      ...(outcome === "failed" ? [] : ["card_index"]),
-    ],
-    click:
-      n(summary.cardsAdded) > 0
-        ? newCardsLink(opts.siteUrl)
-        : adminLink(opts.siteUrl),
+    priority:
+      outcome === "failed" ? 5 : banlist > 0 || failures.length > 0 ? 4 : 3,
+    warning: failures.length > 0,
+    click,
   };
 }
-
-/** Past this the list is longer than a phone shows without opening it. */
-const MAX_DROPS = 8;
 
 /** One push for the whole run, biggest saving first; null when there is none. */
 export function buildPriceDropNotification(
@@ -134,18 +177,14 @@ export function buildPriceDropNotification(
   opts: { siteUrl: string },
 ): Notification | null {
   if (drops.length === 0) return null;
-  const lines = drops
-    .slice(0, MAX_DROPS)
-    .map(
-      (d) =>
-        `${d.code} ${d.name} ${formatPrice(d.from)} → ${formatPrice(d.to)} · ${d.shop}`,
-    );
-  if (drops.length > MAX_DROPS) lines.push(`另有 ${drops.length - MAX_DROPS} 种`);
+  const lines = drops.map(
+    (d) =>
+      `${d.code} ${d.name} ${formatPrice(d.from)} → ${formatPrice(d.to)} · ${d.shop}`,
+  );
   return {
     title: `缺卡降价 ${drops.length} 种`,
-    body: lines.join("\n"),
+    body: capped(lines, "种").join("\n"),
     priority: 3,
-    tags: ["chart_with_downwards_trend"],
     click:
       opts.siteUrl &&
       (drops.length === 1
@@ -179,10 +218,11 @@ export async function sendNtfy(
       },
       body: JSON.stringify({
         topic: cfg.topic,
-        title: note.title,
-        message: note.body,
+        title: `${SITE_SHORT_NAME} · ${note.title}`,
+        // ntfy fills an empty message in with a word of its own.
+        message: note.body || note.title,
         priority: note.priority,
-        tags: note.tags,
+        tags: [SITE_NTFY_TAG, ...(note.warning ? ["warning"] : [])],
         click: note.click || undefined,
       }),
       signal: AbortSignal.timeout(15_000),
@@ -202,23 +242,22 @@ export async function sendNtfy(
   return { ok: true };
 }
 
-/** The page a push about new cards opens; no link without an address. */
-function newCardsLink(siteUrl: string): string {
-  return siteUrl && `${siteUrl}/digimon/new`;
+/** The page a push opens; no link without an address. */
+function pageLink(siteUrl: string, page: string): string {
+  return siteUrl && `${siteUrl}/digimon/${page}`;
 }
 
 /** The page a push about the refresh itself opens; no link without an address. */
 export function adminLink(siteUrl: string | undefined): string {
-  return siteUrl ? `${siteUrl}/digimon/admin` : "";
+  return pageLink(siteUrl ?? "", "admin");
 }
 
 /** The "does this work" push behind the admin panel's test button. */
 export function buildTestNotification(adminUrl: string): Notification {
   return {
     title: "测试通知",
-    body: "看到这条就说明 ntfy 配好了 —— 卡表有更新或者更新失败时会走同一条路。",
+    body: "通知配置有效",
     priority: 3,
-    tags: ["white_check_mark"],
     click: adminUrl,
   };
 }

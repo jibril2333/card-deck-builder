@@ -346,9 +346,7 @@ async function refresh(
 
   const outcome: RefreshOutcome =
     failures.length === 0 ? "ok" : run.succeeded ? "partial" : "failed";
-  const cardsBefore = run.snapshot ? countCards(BEFORE_DB) : undefined;
-  const cardsAfter = countCards(LIVE_DB);
-  const n = cardsAfter ?? -1;
+  const n = countCards(LIVE_DB) ?? -1;
   writeStatus(outcome, `${n} cards`, chosen, startedAt, trigger, failures);
   log(
     `=== refresh done (${n} cards)` +
@@ -359,8 +357,6 @@ async function refresh(
   await runScript("notify-refresh.ts", [
     outcome,
     summary,
-    String(cardsBefore ?? ""),
-    String(cardsAfter ?? ""),
     JSON.stringify(failures),
   ]);
   return failures.length === 0;

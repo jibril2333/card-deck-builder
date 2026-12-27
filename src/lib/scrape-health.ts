@@ -26,6 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJsonFile } from "./json-file";
+import type { Notification } from "./refresh-notify";
 
 export type Level = "ok" | "warn" | "dead";
 
@@ -168,16 +169,11 @@ export function healthReport(): SourceHealth[] {
  * used to get.
  */
 export function describeHealth(h: SourceHealth): string {
-  const mark = h.level === "dead" ? "✗" : h.level === "warn" ? "!" : "✓";
-  if (h.level === "ok" && h.was !== null && h.was !== "ok") {
-    return `${mark} ${h.source} ${h.ok} — 恢复了`;
-  }
-  if (h.level === "dead") return `${mark} ${h.source} 0(过去 ${h.baseline})`;
-  if (h.level === "warn") {
-    const pct = Math.round((h.ok / h.baseline) * 100);
-    return `${mark} ${h.source} ${h.ok}(过去 ${h.baseline},${pct}%)`;
-  }
-  return `${mark} ${h.source} ${h.ok}`;
+  const rows = (v: number) => `${v.toLocaleString("en-US")} 条`;
+  if (h.level === "ok") return `${h.source} ${rows(h.ok)}`;
+  const share =
+    h.level === "warn" ? `,${Math.round((h.ok / h.baseline) * 100)}%` : "";
+  return `${h.source} ${rows(h.ok)}(过去 ${rows(h.baseline)}${share})`;
 }
 
 /**
@@ -187,36 +183,35 @@ export function describeHealth(h: SourceHealth): string {
 export function buildHealthNotification(
   results: SourceHealth[],
   opts: { adminUrl: string },
-): {
-  title: string;
-  body: string;
-  priority: number;
-  tags: string[];
-  click: string;
-} | null {
+): Notification | null {
   const changed = results.filter((h) => h.was !== null && h.level !== h.was);
   if (changed.length === 0) return null;
 
-  const bad = changed.filter((h) => h.level !== "ok");
-  const recovered = changed.filter((h) => h.level === "ok");
-  const lines = [...bad, ...recovered].map(describeHealth);
-  if (bad.length > 0) {
-    // The point that isn't obvious from the numbers: nothing crashed, so
-    // nothing else is going to tell you.
-    lines.push("抓取没有报错,是结果变少了 —— 多半是对方页面改版。");
-  }
+  const at = (level: Level) => changed.filter((h) => h.level === level);
+  const [dead, warn, recovered] = [at("dead"), at("warn"), at("ok")];
+  const bad = dead.length + warn.length > 0;
 
-  const dead = bad.filter((h) => h.level === "dead").length;
+  // The title is about the worst of them; the rest are in the body.
+  const [event, about] =
+    dead.length > 0
+      ? ["抓取没有结果", dead]
+      : warn.length > 0
+        ? ["抓取结果变少", warn]
+        : ["抓取恢复", recovered];
+
+  const lines = [
+    ...[...dead, ...warn].map(describeHealth),
+    ...recovered.map((h) => `${describeHealth(h)},已恢复`),
+  ];
+  // The point that isn't obvious from the numbers: nothing crashed, so
+  // nothing else is going to tell you.
+  if (bad) lines.push("抓取未报错,可能是来源页面改版");
+
   return {
-    title:
-      bad.length === 0
-        ? "抓取来源恢复"
-        : dead > 0
-          ? `抓取来源没有结果 · ${bad.length}`
-          : `抓取来源结果变少 · ${bad.length}`,
+    title: `${event} · ${about.map((h) => h.source).join("、")}`,
     body: lines.join("\n"),
-    priority: bad.length === 0 ? 3 : dead > 0 ? 5 : 4,
-    tags: bad.length === 0 ? ["card_index"] : ["warning"],
+    priority: dead.length > 0 ? 5 : bad ? 4 : 3,
+    warning: bad,
     click: opts.adminUrl,
   };
 }

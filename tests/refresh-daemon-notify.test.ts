@@ -100,25 +100,21 @@ describe("refresh-daemon", () => {
   }
 
   function notified() {
-    const [outcome, summary, before, after, failures] = json("notify-args.json");
+    const [outcome, summary, failures] = json("notify-args.json");
     return {
       outcome,
       summary: JSON.parse(summary),
-      before,
-      after,
       failures: JSON.parse(failures),
     };
   }
   const ran = () => fs.readFileSync(file("ran"), "utf8").trim().split("\n");
 
-  it("passes the changelog's summary and the card totals on success", async () => {
+  it("passes the changelog's summary on success", async () => {
     setUp({ "scrape-restrictions.ts": addCards("BT28-001", "BT28-002") });
     expect(await runOnce("restrictions")).toBe(0);
     expect(notified()).toMatchObject({
       outcome: "ok",
       summary: { cardsAdded: 2, total: 2 },
-      before: "1",
-      after: "3",
       failures: [],
     });
     expect(json("refresh-status.json")).toMatchObject({ state: "ok" });
@@ -142,8 +138,6 @@ describe("refresh-daemon", () => {
     expect(notified()).toMatchObject({
       outcome: "partial",
       summary: { cardsAdded: 1 },
-      before: "1",
-      after: "2",
       failures,
     });
     expect(json("refresh-status.json")).toMatchObject({ state: "partial", failures });
@@ -207,8 +201,6 @@ describe("refresh-daemon", () => {
     expect(notified()).toMatchObject({
       outcome: "partial",
       summary: { cardsAdded: 2, runAt: `--run-at=${startedAt}` },
-      before: "1",
-      after: "3",
       failures: [earlier],
     });
   }, 60_000);
