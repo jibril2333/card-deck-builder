@@ -71,9 +71,10 @@ response, no cap or pagination) with `cards`.
   An empty `n=` answers 422.
 - The sanity floor counts distinct modern codes, not rows, because the response
   does not repeat a card per printing.
-- `MODERN_CODE` in `src/lib/scraper/digimoncardio.ts` keeps out the 1999-era
+- `isModernCard` in `src/lib/scraper/digimoncardio.ts` keeps out the 1999-era
   games the same API serves (`BO-`, `DD-`, `DV-`, `MD-`, `MO-`, `DM-`, bare
-  `ST-`).
+  `ST-`), and the cards of the app game DIGIMON ALYSION (`BD`, `SD`, `ED`)
+  except the ones that name a printed product, such as those in ST-25 and ST-26.
 - It never deletes. TOKEN cards (BT22-TOKEN, TOKEN01, …) do not exist upstream,
   and a short response must not be able to empty the database.
 - It re-reads only the cards with no `ja` row in `card_translations`, which no

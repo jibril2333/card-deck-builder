@@ -16,7 +16,8 @@
  *     cards (BT22-TOKEN, TOKEN01, …) don't exist upstream at all, and a
  *     transient API hiccup returning a short list must never wipe the DB.
  *   - WHITELISTED. The API also serves the 1999-era Bandai card games (BO-,
- *     DD-, DV-, MD-, MO-, DM-, bare `ST-`); `MODERN_CODE` keeps them out.
+ *     DD-, DV-, MD-, MO-, DM-, bare `ST-`) and the cards that exist only in
+ *     the app game DIGIMON ALYSION; `isModernCard` keeps them out.
  *
  * It also RE-READS the cards no official source covers. This used to be
  * insert-only in the stronger sense that an existing row was never touched
@@ -43,7 +44,7 @@ import path from "node:path";
 import {
   fetchCatalogue,
   toCardRow,
-  MODERN_CODE,
+  isModernCard,
   UPSERT_CARD_SQL,
   setOf,
   type ApiCard,
@@ -65,7 +66,7 @@ const DB_PATH = path.join(
  * Counted in distinct MODERN codes, after de-duplication — not in raw rows.
  * The floor used to be 5000 rows, set when the response repeated every card
  * once per printing (~9.7k rows). Since 2026-09 the API returns one row per
- * id: 5085 rows, of which 618 are the 1999-era games `MODERN_CODE` discards.
+ * id: 5085 rows, of which 618 are the 1999-era games `isModernCard` discards.
  * A row floor would then sit 85 above the day's count, so upstream pruning
  * those legacy lines — which would lose us nothing — would read as a partial
  * catalogue and fail the whole refresh. What a partial response actually
@@ -93,8 +94,7 @@ async function main() {
   // Rows may repeat per printing with identical values; collapse by id.
   const byCode = new Map<string, ApiCard>();
   for (const c of all) {
-    const id = c?.id;
-    if (id && MODERN_CODE.test(id)) byCode.set(id, c);
+    if (c?.id && isModernCard(c)) byCode.set(c.id, c);
   }
 
   // Upstream lists one card twice under differently zero-padded numbers:
@@ -190,7 +190,7 @@ async function main() {
     // Informational only — we never act on it. Tokens and pulled products
     // legitimately live here.
     const onlyLocal = [...local].filter(
-      (c) => MODERN_CODE.test(c) && !byCode.has(c),
+      (c) => !c.includes("TOKEN") && !byCode.has(c),
     );
 
     // Cards no official site has ever returned, so this feed is the only thing

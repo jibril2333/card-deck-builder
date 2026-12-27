@@ -96,7 +96,24 @@ export async function fetchCatalogue(query = ""): Promise<ApiCard[]> {
  * into the browser. Modern sets always carry a set NUMBER (ST1-, EX12-, RB1-),
  * which is what separates them from the legacy bare-prefix lines.
  */
-export const MODERN_CODE = /^(?:BT|EX|ST|RB|AD)\d+-\d+$|^(?:P|LM)-\d+$/;
+const MODERN_CODE = /^(?:BT|EX|ST|RB|AD)\d+-\d+$|^(?:P|LM)-\d+$/;
+
+/**
+ * The numbering of DIGIMON ALYSION, the app game. Some of its cards are also
+ * printed: ST-25 and ST-26 hold 18 of the 105 the API listed on 2026-12-27.
+ * Those name the product they come in; the rest exist only in the app.
+ */
+const ALYSION_CODE = /^(?:BD|SD|ED)\d+-\d+$/;
+const PRINTED_PRODUCT = /\b(?:BT|EX|ST|RB|AD|LM)-?\d+/;
+
+/** Whether a row of the API is a card that belongs in the library. */
+export function isModernCard(c: Pick<ApiCard, "id" | "set_name">): boolean {
+  if (MODERN_CODE.test(c.id)) return true;
+  return (
+    ALYSION_CODE.test(c.id) &&
+    [c.set_name ?? []].flat().some((title) => PRINTED_PRODUCT.test(title))
+  );
+}
 
 export type CardRow = {
   code: string;

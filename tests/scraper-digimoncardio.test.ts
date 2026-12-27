@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchCatalogue,
+  isModernCard,
   toCardRow,
   type ApiCard,
 } from "@/lib/scraper/digimoncardio";
@@ -295,5 +296,31 @@ describe("fetchCatalogue", () => {
       vi.fn(async () => new Response("{}", { status: 422 })),
     );
     await expect(fetchCatalogue()).rejects.toThrow("digimoncard.io HTTP 422");
+  });
+});
+
+describe("isModernCard", () => {
+  const card = (id: string, set_name: ApiCard["set_name"] = []) =>
+    isModernCard({ id, set_name });
+
+  it("takes the numbered packs, promos and limited packs", () => {
+    for (const id of ["BT26-001", "ST25-01", "RB1-010", "P-035", "LM-027"]) {
+      expect(card(id), id).toBe(true);
+    }
+  });
+
+  it("leaves out the games of the 1990s", () => {
+    for (const id of ["DD-001", "BO-12", "ST-01"]) {
+      expect(card(id), id).toBe(false);
+    }
+  });
+
+  it("takes an ALYSION card only when it is printed", () => {
+    const deck = "ST-25: STARTER DECK DIGIMON ALYSION RUBEUSDRAMON";
+    expect(card("BD01-02", ["ST-25 & ST-26: Welcome Tamers Pack", deck])).toBe(true);
+    expect(card("ED01-09", deck)).toBe(true);
+    expect(card("BD04-09")).toBe(false);
+    expect(card("BD5-004", null)).toBe(false);
+    expect(card("BD04-09", ["BD-04: Digimon ALYSION"])).toBe(false);
   });
 });

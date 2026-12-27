@@ -52,8 +52,13 @@ async function main() {
     remove.run(code);
     for (const card of cards) insert.run(code, card);
   });
+  const known = db.prepare("SELECT 1 FROM cards WHERE code = ?");
   const write = (code: string, cards: string[]) => {
     console.log(`[set-cards] ${code}: ${cards.length} cards`);
+    const unknown = cards.filter((card) => !known.get(card));
+    if (unknown.length > 0) {
+      console.warn(`[set-cards] ${code} not in the library: ${unknown.join(" ")}`);
+    }
     if (!dryRun) replace.immediate(code, cards);
   };
 
