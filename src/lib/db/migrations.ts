@@ -1363,6 +1363,22 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    id: 46,
+    name: "set_cards — which cards each pack holds",
+    up: (db) => {
+      // `cards.set_names` names the English products, which are not cut like
+      // the Japanese packs — see lib/scraper/set-cards. No foreign key: the
+      // official list can have a card before `cards` does.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS set_cards (
+          set_code  TEXT NOT NULL,  -- 'BT-18', as in card_sets and set_releases
+          card_code TEXT NOT NULL,  -- 'BT18-001'
+          PRIMARY KEY (set_code, card_code)
+        ) WITHOUT ROWID
+      `);
+    },
+  },
 ];
 
 export const TARGET_SCHEMA_VERSION = MIGRATIONS.reduce(

@@ -1006,59 +1006,63 @@ export function listCardSets(): {
   });
 }
 
-export type UpcomingSet = {
+export type Release = {
   code: string;
   name_ja: string;
   name_en: string | null;
-  /** 'YYYY-MM-DD', or 'YYYY-MM' when only the month is announced. */
+  /** 'YYYY-MM-DD', or 'YYYY-MM' when no day was announced. */
   release_date: string;
   price: number | null;
   image_url: string | null;
   page_url: string;
-  /** Its cards that are already in the library. */
+  upcoming: boolean;
+  /** Its cards that are in the library: what `packs: [code]` finds. */
   card_count: number;
-  /** What to filter `set_names` by to see those cards. */
-  set_names: string[];
 };
 
 /**
- * The packs not out yet, soonest first. The dates are Japan's, so "today" is
- * too; a pack with only a month counts until that month is over, and comes
- * after the dated ones in it.
+ * Every pack with a date: the ones not out yet, soonest first, then the ones
+ * that are, newest first. The dates are Japan's, so "today" is too. A pack
+ * with only a month counts as not out until that month is over, and as the
+ * last one in it.
  */
-export function listUpcomingSets(): UpcomingSet[] {
-  const sets = db()
+export function listReleases(): Release[] {
+  const rows = db()
     .prepare(
-      `SELECT * FROM set_releases
-        WHERE CASE length(release_date)
-                WHEN 7 THEN release_date >= strftime('%Y-%m', 'now', '+9 hours')
-                ELSE release_date > date('now', '+9 hours')
-              END
-        ORDER BY substr(release_date || '-99', 1, 10), code`,
+      `SELECT r.*,
+              CASE length(r.release_date)
+                WHEN 7 THEN r.release_date >= strftime('%Y-%m', 'now', '+9 hours')
+                ELSE r.release_date > date('now', '+9 hours')
+              END AS upcoming,
+              (SELECT COUNT(*) FROM set_cards s JOIN cards c ON c.code = s.card_code
+                WHERE s.set_code = r.code) AS card_count
+         FROM set_releases r
+        ORDER BY substr(r.release_date || '-99', 1, 10), length(r.code), r.code`,
     )
-    .all() as Omit<UpcomingSet, "card_count" | "set_names">[];
-  if (sets.length === 0) return [];
+    .all() as (Omit<Release, "upcoming"> & { upcoming: 0 | 1 })[];
+  // The English product page leaves out most packs of 2020 to 2024.
+  const titles = new Map(
+    listCardSets().map((s) => [normalizeSetKey(s.code), s.name_en]),
+  );
+  const packs = rows.map((r) => ({
+    ...r,
+    name_en: r.name_en ?? titles.get(normalizeSetKey(r.code)) ?? null,
+    upcoming: r.upcoming === 1,
+  }));
+  return [
+    ...packs.filter((p) => p.upcoming),
+    ...packs
+      .filter((p) => !p.upcoming)
+      .sort((a, b) => dayOf(b).localeCompare(dayOf(a))),
+  ];
+}
 
-  const printed = db()
-    .prepare(
-      `SELECT set_names, COUNT(*) AS n FROM cards
-        WHERE set_names <> '' GROUP BY set_names`,
-    )
-    .all() as { set_names: string; n: number }[];
-  return sets.map((s) => {
-    const key = normalizeSetKey(s.code);
-    const names = new Set<string>();
-    let count = 0;
-    for (const p of printed) {
-      const own = splitSetNames(p.set_names).filter(
-        (title) => setKeyOfTitle(title) === key,
-      );
-      if (own.length === 0) continue;
-      count += p.n;
-      for (const title of own) names.add(title);
-    }
-    return { ...s, card_count: count, set_names: [...names] };
-  });
+const dayOf = (r: { release_date: string }) => `${r.release_date}-99`.slice(0, 10);
+
+/** The product titles in `set_names` that name this pack. */
+export function titlesOfSet(code: string): string[] {
+  const key = normalizeSetKey(code);
+  return distinctSetNames().filter((title) => setKeyOfTitle(title) === key);
 }
 
 export function listRefreshRuns(limit = 5): RefreshRun[] {

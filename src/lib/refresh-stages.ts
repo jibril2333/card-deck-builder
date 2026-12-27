@@ -43,7 +43,12 @@ export const REFRESH_STAGES: RefreshStage[] = [
   },
   {
     id: "sets",
-    scripts: ["scrape-digimon-sets.ts", "scrape-digimon-releases.ts"],
+    // The last one reads both lists the others write.
+    scripts: [
+      "scrape-digimon-sets.ts",
+      "scrape-digimon-releases.ts",
+      "scrape-digimon-set-cards.ts",
+    ],
   },
   {
     id: "text",

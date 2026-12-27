@@ -210,6 +210,29 @@ test("packs not out yet come soonest first, with their known cards", async ({
   expect(ja.body.items[0].name).toBe("ブースターパック NEW EVOLUTION");
 });
 
+test("every pack by release date, and its cards by its code", async ({
+  request,
+}) => {
+  const api = await client(request);
+  const { status, body } = await api.get("/sets/releases?lang=zh");
+  expect(status).toBe(200);
+  expectContract("ReleaseList", body);
+  expect(body.items).toMatchObject([
+    { code: "BT-01", upcoming: true, card_count: 1 },
+    { code: "ST-99", upcoming: true, card_count: 0 },
+    { code: "ST-98", upcoming: true },
+    { code: "ZZ-04", upcoming: false, release_date: "2020-02" },
+    { code: "ZZ-03", upcoming: false, card_count: 2 },
+  ]);
+
+  const one = await api.get("/cards?pack=ZZ-03&sort=code");
+  expect(codes(one.body)).toEqual(["BT1-009", "ZZ3-001"]);
+  const both = await api.get("/cards?pack=ZZ-04&pack=BT-01");
+  expect(codes(both.body)).toEqual(["BT1-009"]);
+  const printings = await api.get("/cards/printings?pack=BT-01");
+  expect(printings.body.items[0].card.code).toBe("BT1-009");
+});
+
 test("a card's prices: quotes, trend, and the reader's own", async ({
   request,
 }) => {

@@ -29,6 +29,8 @@ export type DigimonFilters = {
   stages?: string[];
   attributes?: string[];
   sets?: string[];
+  /** Packs by code (`BT-18`), whose contents are in `set_cards`. */
+  packs?: string[];
   level_min?: number;
   level_max?: number;
   play_cost_min?: number;
@@ -274,6 +276,16 @@ export function buildSearchQuery(filters: DigimonFilters = {}): SearchPlan {
       params[`set${i}`] = `%${v}%`;
     });
     where.push(`(${parts.join(" OR ")})`);
+  }
+
+  if (filters.packs && filters.packs.length) {
+    const keys = filters.packs.map((_, i) => `@pack${i}`);
+    where.push(
+      `code IN (SELECT card_code FROM set_cards WHERE set_code IN (${keys.join(",")}))`,
+    );
+    filters.packs.forEach((v, i) => {
+      params[`pack${i}`] = v;
+    });
   }
 
   if (filters.has_inherited) {

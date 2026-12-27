@@ -164,11 +164,10 @@ export function packName(pack: { name_en: string | null }): string {
 }
 
 /**
- * An announced pack's title. There are no Chinese ones, so as elsewhere a
- * Chinese reader gets the English one, and the Japanese one until there is
- * an English one.
+ * A pack's title. There are no Chinese ones, so as elsewhere a Chinese reader
+ * gets the English one, and the Japanese one where there is no English one.
  */
-export function upcomingName(
+export function packTitle(
   pack: { name_ja: string; name_en: string | null },
   lang: string,
 ): string {

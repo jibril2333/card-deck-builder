@@ -1576,6 +1576,21 @@
             "explode": true
           },
           {
+            "name": "pack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "卡包编号(如 BT-18),即 /sets/releases 的 code;可重复,取并集。",
+            "style": "form",
+            "explode": true
+          },
+          {
             "name": "has_inherited",
             "in": "query",
             "required": false,
@@ -2130,6 +2145,21 @@
               }
             },
             "description": "收录产品,取值见 GET /cards/filters 的 sets。产品名可含逗号,多个值只能重复参数。",
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "pack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "卡包编号(如 BT-18),即 /sets/releases 的 code;可重复,取并集。",
             "style": "form",
             "explode": true
           },
@@ -3536,6 +3566,21 @@
             "explode": true
           },
           {
+            "name": "pack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "卡包编号(如 BT-18),即 /sets/releases 的 code;可重复,取并集。",
+            "style": "form",
+            "explode": true
+          },
+          {
             "name": "has_inherited",
             "in": "query",
             "required": false,
@@ -3777,7 +3822,7 @@
       ],
       "get": {
         "operationId": "listUpcomingSets",
-        "summary": "尚未发售的卡包,发售日近的在前",
+        "summary": "尚未发售的卡包,发售日近的在前。/sets/releases 已包含这些卡包",
         "responses": {
           "200": {
             "description": "成功",
@@ -3785,6 +3830,139 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UpcomingSetList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED / INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT / ID_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "DECK_LOCKED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "REVISION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "description": "等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "SERVER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sets/releases": {
+      "parameters": [
+        {
+          "name": "lang",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "zh",
+              "ja",
+              "en"
+            ],
+            "default": "zh"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listReleases",
+        "summary": "全部卡包及发售日:未发售的发售日近的在前,其后为已发售的,新的在前",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseList"
                 }
               }
             }
@@ -10197,6 +10375,76 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UpcomingSet"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "Release": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "作为 GET /cards 的 pack 参数,可列出该卡包的卡。"
+          },
+          "name": {
+            "type": "string"
+          },
+          "release_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$",
+            "description": "日本的发售日。只公布了月份时为 YYYY-MM。"
+          },
+          "price_yen": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "含税定价。"
+          },
+          "image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page_url": {
+            "type": "string",
+            "description": "官网的商品页。"
+          },
+          "card_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "该卡包已收录的卡牌数量。"
+          },
+          "upcoming": {
+            "type": "boolean",
+            "description": "尚未发售。"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "release_date",
+          "price_yen",
+          "image_url",
+          "page_url",
+          "card_count",
+          "upcoming"
+        ],
+        "additionalProperties": false
+      },
+      "ReleaseList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Release"
             }
           }
         },

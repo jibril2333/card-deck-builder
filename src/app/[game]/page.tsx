@@ -162,6 +162,7 @@ export default async function CardsPage({
     { kind: "list", key: "stage", label: "Stage" },
     { kind: "list", key: "attribute", label: m.filters.attribute },
     { kind: "list", key: "set", label: m.filters.cardSet },
+    { kind: "list", key: "pack", label: m.filters.cardSet },
     {
       kind: "sort",
       key: "sort",
@@ -189,6 +190,7 @@ export default async function CardsPage({
     stages: pickList(sp, "stage"),
     attributes: pickList(sp, "attribute"),
     sets: pickList(sp, "set"),
+    packs: pickList(sp, "pack"),
     level_min: pickNum(sp, "level_min"),
     level_max: pickNum(sp, "level_max"),
     play_cost_min: pickNum(sp, "play_cost_min"),

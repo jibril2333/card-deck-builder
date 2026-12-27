@@ -21,7 +21,7 @@ type NavId =
   | "about"
   | "settings"
   | "new"
-  | "upcoming";
+  | "packs";
 
 /** Order is the sidebar's; the words come from the dictionary. */
 const NAV: { id: NavId; icon: string }[] = [
@@ -40,7 +40,7 @@ const SETTINGS_NAV = { id: "settings" as const, icon: "⚙️" };
 // Last, so that nothing above them moved when they were added.
 const LAST_NAV: typeof NAV = [
   { id: "new", icon: "🆕" },
-  { id: "upcoming", icon: "📅" },
+  { id: "packs", icon: "📅" },
 ];
 
 function hrefFor(id: NavId, game: string): string {
@@ -61,7 +61,7 @@ function activeFor(pathname: string, game: string): NavId {
   if (pathname.startsWith(`${base}/about`)) return "about";
   if (pathname.startsWith(`${base}/settings`)) return "settings";
   if (pathname.startsWith(`${base}/new`)) return "new";
-  if (pathname.startsWith(`${base}/upcoming`)) return "upcoming";
+  if (pathname.startsWith(`${base}/packs`)) return "packs";
   return "search"; // /[game], /[game]/card/... and fallbacks
 }
 

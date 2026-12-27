@@ -1,20 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listUpcomingSets, type UpcomingSet } from "@/lib/db/digimon";
-import { upcomingName } from "@/lib/deck-version";
+import { listReleases, type Release } from "@/lib/db/digimon";
+import { packTitle } from "@/lib/deck-version";
 import { isGameId } from "@/lib/games";
 import { getLocale, getMessages } from "@/lib/i18n/server";
 import { formatPrice } from "@/lib/price-format";
 
 export async function generateMetadata() {
   const m = await getMessages();
-  return { title: m.nav.upcoming };
+  return { title: m.nav.packs };
 }
 
 export const dynamic = "force-dynamic";
 
-/** The packs announced but not out yet, by release date. */
-export default async function UpcomingPage({
+/** The packs by release date: what is coming, then what is out, year by year. */
+export default async function PacksPage({
   params,
 }: {
   params: Promise<{ game: string }>;
@@ -22,46 +22,78 @@ export default async function UpcomingPage({
   const m = await getMessages();
   const { game } = await params;
   if (!isGameId(game)) notFound();
-  const lang = await getLocale();
 
-  const sets = listUpcomingSets();
-  const dates = [...new Set(sets.map((s) => s.release_date))];
+  const packs = listReleases();
+  const upcoming = packs.filter((p) => p.upcoming);
+  const released = packs.filter((p) => !p.upcoming);
+  const yearOf = (p: Release) => p.release_date.slice(0, 4);
+  const years = [...new Set(released.map(yearOf))];
 
   return (
     <main className="w-full mx-auto max-w-[1800px] px-4 sm:px-6 py-6">
       <header className="mb-5">
         <h1 className="text-xl font-semibold flex items-baseline gap-2">
           <span aria-hidden>📅</span>
-          {m.nav.upcoming}
+          {m.nav.packs}
           <span className="text-[var(--color-muted-fg)] font-normal text-sm tabular-nums">
-            {m.upcoming.count(sets.length)}
+            {m.packs.count(packs.length)}
           </span>
         </h1>
       </header>
 
-      {sets.length === 0 ? (
-        <div className="text-sm text-[var(--color-muted-fg)] py-12 text-center border border-dashed border-[var(--color-border)] rounded-lg">
-          {m.upcoming.none}
-        </div>
+      {packs.length === 0 ? (
+        <Empty>{m.packs.none}</Empty>
       ) : (
         <div className="space-y-6">
-          {dates.map((date) => (
-            <section key={date} aria-label={date}>
-              <h2 className="mb-2 text-sm font-semibold tabular-nums">{date}</h2>
-              <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]">
-                {sets
-                  .filter((s) => s.release_date === date)
-                  .map((s) => (
-                    <li key={s.code}>
-                      <Pack game={game} pack={s} name={upcomingName(s, lang)} />
-                    </li>
-                  ))}
-              </ul>
-            </section>
+          <Section game={game} title={m.packs.upcoming} packs={upcoming} />
+          {years.map((year) => (
+            <Section
+              key={year}
+              game={game}
+              title={year}
+              packs={released.filter((p) => yearOf(p) === year)}
+            />
           ))}
         </div>
       )}
     </main>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-sm text-[var(--color-muted-fg)] py-12 text-center border border-dashed border-[var(--color-border)] rounded-lg">
+      {children}
+    </div>
+  );
+}
+
+async function Section({
+  game,
+  title,
+  packs,
+}: {
+  game: string;
+  title: string;
+  packs: Release[];
+}) {
+  const m = await getMessages();
+  const lang = await getLocale();
+  return (
+    <section aria-label={title}>
+      <h2 className="mb-2 text-sm font-semibold tabular-nums">{title}</h2>
+      {packs.length === 0 ? (
+        <Empty>{m.packs.noUpcoming}</Empty>
+      ) : (
+        <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]">
+          {packs.map((p) => (
+            <li key={p.code}>
+              <Pack game={game} pack={p} name={packTitle(p, lang)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -71,11 +103,13 @@ async function Pack({
   name,
 }: {
   game: string;
-  pack: UpcomingSet;
+  pack: Release;
   name: string;
 }) {
   const m = await getMessages();
-  const cards = new URLSearchParams({ set: pack.set_names.join(",") });
+  const cards = (pack.upcoming ? m.packs.revealed : m.packs.cards)(
+    pack.card_count,
+  );
   const button =
     "inline-flex h-9 items-center rounded-md border border-[var(--color-border)] px-3 text-sm tabular-nums";
   const open = `${button} hover:border-[var(--color-fg)] transition-colors`;
@@ -93,23 +127,24 @@ async function Pack({
         ) : null}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="font-mono text-xs text-[var(--color-muted-fg)]">
-          {pack.code}
+        <div className="flex justify-between gap-2 font-mono text-xs text-[var(--color-muted-fg)]">
+          <span>{pack.code}</span>
+          <time dateTime={pack.release_date}>{pack.release_date}</time>
         </div>
         <h3 className="font-semibold leading-snug">{name}</h3>
         {pack.price !== null ? (
           <div className="mt-1 text-sm text-[var(--color-muted-fg)] tabular-nums">
-            {m.upcoming.price} {formatPrice(pack.price)}
+            {m.packs.price} {formatPrice(pack.price)}
           </div>
         ) : null}
         <div className="mt-auto flex flex-wrap gap-2 pt-3">
           {pack.card_count > 0 ? (
-            <Link href={`/${game}?${cards}`} className={open}>
-              {m.upcoming.revealed(pack.card_count)}
+            <Link href={`/${game}?pack=${pack.code}`} className={open}>
+              {cards}
             </Link>
           ) : (
             <span className={`${button} text-[var(--color-muted-fg)]`}>
-              {m.upcoming.revealed(0)}
+              {cards}
             </span>
           )}
           <a
@@ -118,7 +153,7 @@ async function Pack({
             rel="noreferrer"
             className={open}
           >
-            {m.upcoming.official}
+            {m.packs.official}
           </a>
         </div>
       </div>

@@ -262,6 +262,14 @@ const SEED_RELEASES: [string, string, string | null, string, number | null][] = 
   ["BT-01", "ブースターパック NEW EVOLUTION", "BOOSTER NEW EVOLUTION", "2099-01-23", 240],
 ];
 
+/** A reprint is in both its packs; a listed card can be missing from `cards`. */
+const SEED_SET_CARDS: [string, string][] = [
+  ["BT-01", "BT1-009"],
+  ["ZZ-03", "BT1-009"],
+  ["ZZ-03", "ZZ3-001"],
+  ["ZZ-03", "ZZ3-999"],
+];
+
 /** One trigger with two partners, mirroring the real Chaosmon: Valdur Arm row. */
 const SEED_PAIRS: [string, string][] = [
   ["ZZ2-001", "ZZ2-010"],
@@ -542,6 +550,17 @@ export function seedDigimonDb(dbPath: string): void {
        VALUES (?, ?, ?, ?, ?, 'https://example.com/products/')`,
     );
     for (const release of SEED_RELEASES) insertRelease.run(...release);
+
+    // And for set_cards and migration 46.
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS set_cards (
+        set_code TEXT NOT NULL, card_code TEXT NOT NULL,
+        PRIMARY KEY (set_code, card_code)
+      ) WITHOUT ROWID`);
+    const insertSetCard = db.prepare(
+      `INSERT INTO set_cards (set_code, card_code) VALUES (?, ?)`,
+    );
+    for (const row of SEED_SET_CARDS) insertSetCard.run(...row);
 
     const insertRestriction = db.prepare(
       `INSERT INTO card_restrictions (source, identity, status, max_count)

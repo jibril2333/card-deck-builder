@@ -32,7 +32,7 @@ import {
 } from "@/lib/cards/digimon-fields";
 import type { DigimonCard } from "@/lib/db/digimon";
 import { deckRevision } from "@/lib/deck-revision";
-import { buildSetOrder, deckVersionOf } from "@/lib/deck-version";
+import { buildSetOrder, deckVersionOf, packTitle } from "@/lib/deck-version";
 import * as digimon from "@/lib/db/digimon";
 import { MESSAGES } from "@/lib/i18n/messages";
 import { parseImportReport } from "@/lib/import-report";
@@ -527,5 +527,18 @@ export function deckDetail(
       unpriced_missing_count: unpricedMissing,
     },
     adjustments,
+  };
+}
+
+/** A pack and when it comes out, as both `/sets/…` lists have it. */
+export function releaseDto(r: digimon.Release, lang: CardLang) {
+  return {
+    code: r.code,
+    name: packTitle(r, lang),
+    release_date: r.release_date,
+    price_yen: r.price,
+    image_url: r.image_url,
+    page_url: r.page_url,
+    card_count: r.card_count,
   };
 }

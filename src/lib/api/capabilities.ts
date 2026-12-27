@@ -25,6 +25,8 @@ export const CAPABILITIES = [
   "new_cards",
   /** `GET /sets/upcoming`. */
   "upcoming_sets",
+  /** `GET /sets/releases`, and `pack` on the card searches. */
+  "set_releases",
   /** Shop prices, their trend and the expected price. */
   "card_prices",
   /** Deck list and deck detail, including friends' decks read-only. */
