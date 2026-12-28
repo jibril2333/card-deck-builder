@@ -52,6 +52,7 @@ const ALLOWED: Record<string, string> = {
   "src/lib/refresh-notify.ts": "the ntfy push to the owner's phone",
   "src/lib/refresh-schedule.ts": "the daemon's own summary of the schedule",
   "src/lib/scrape-health.ts": "the ntfy push and the daemon's log",
+  "src/lib/deck-formats.ts": "matches headings in a pasted deck list",
   "src/components/error-panel.tsx": "matches the Chinese text of our own error",
 };
 

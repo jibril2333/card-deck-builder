@@ -10,8 +10,11 @@
  *   "3x BT1-084"
  *   "3 x BT1-084"
  *   "3 Omnimon BT1-084"      (qty + name + code, name optional middle word)
- *   blank lines and lines starting with "//" or "#" are comments
+ *   blank lines and lines starting with "//" are comments
  *   "===", "---", "Eggs:" etc are treated as section dividers (ignored)
+ *
+ * One text may hold several decks, each under a line with its name:
+ * "冠军 贝尔斯塔兽", "# 冠军 贝尔斯塔兽" or "Deck name: …". See `parseDecks`.
  *
  * On export we produce the "<qty> <name> <code>" form (name BEFORE code) —
  * DCGO's importer requires the code to be the LAST token on the line. Egg-deck
@@ -25,10 +28,20 @@
  * element(s) may be a provenance string. We count occurrences → quantity.
  */
 
-export type ParsedLine = {
+import { DECK_TARGET } from "@/lib/deck-legality";
+
+type ParsedLine = {
   qty: number;
   code: string;
   name?: string;
+};
+
+export type ParsedDeck = {
+  /** The line above its cards, when there is one. */
+  name?: string;
+  lines: ParsedLine[];
+  /** Lines this could not read, worded for the importer. */
+  errors: string[];
 };
 
 /** A bare card code, e.g. "EX12-061", "ST15-14", "BT1-084_P1". */
@@ -41,9 +54,7 @@ const BARE_CODE_RE = /^[A-Za-z]+\d*-\d+(?:_[A-Za-z0-9]+)?$/;
  * the text isn't a JSON array of codes, so the caller falls back to the
  * line-based parser.
  */
-function tryParseJsonDeck(
-  text: string,
-): { lines: ParsedLine[]; errors: string[] } | null {
+function tryParseJsonDeck(text: string): ParsedDeck | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -80,9 +91,46 @@ const LINE_PATTERNS = [
 ];
 
 const COMMENT_OR_SECTION =
-  /^\s*(?:\/\/|#|===|---|egg|eggs|main|main deck|side|sideboard|deck name)/i;
+  /^\s*(?:\/\/|===|---|```|egg|eggs|main|main deck|side|sideboard)/i;
 
-export function parseDeckText(
+/** What other tools and people head the parts of one deck with. */
+const PART_LABELS = new Set(
+  (
+    "digiegg digieggs digimon tamer tamers option options " +
+    "数码蛋 数码蛋卡组 蛋 蛋卡 蛋卡组 主卡组 主卡 数码宝贝 数码兽 驯兽师 选项 选项卡 " +
+    "デジタマ デジタマデッキ メイン メインデッキ デジモン テイマー オプション"
+  ).split(" "),
+);
+
+/** A card number anywhere in a line; "BT-26", a pack, is not one. */
+const HAS_CODE = /[A-Za-z]+\d+-\d{2}|[A-Za-z]+-\d{3}/;
+
+/** A line that can be a deck's name: not a card nobody could read. */
+function titleOf(ln: string): string | null {
+  const name = ln
+    .replace(/^(?:deck ?name|卡组名|デッキ名)\s*[:：]/i, "")
+    .replace(/^[#*\s]+|[*\s]+$/g, "");
+  if (!name || HAS_CODE.test(name) || /^\d{1,2}\s*[x×]?\s/.test(name)) {
+    return null;
+  }
+  return /https?:|^exported /i.test(name) ? null : name;
+}
+
+const isPartLabel = (ln: string) =>
+  PART_LABELS.has(ln.toLowerCase().replace(/[^\p{L}]|[张張枚]/gu, ""));
+
+const copies = (d: ParsedDeck) => d.lines.reduce((sum, l) => sum + l.qty, 0);
+
+/**
+ * The decks in a pasted text, in order: never none, though a text without
+ * cards comes back as one deck without lines.
+ *
+ * A line that is neither a card nor a comment may be the next deck's name or
+ * just a label inside this one ("Level 4"). Size tells them apart: cards that
+ * still fit in the deck above belong to it, and the line is reported as not
+ * understood; cards that would overfill it are another deck.
+ */
+export function parseDecks(
   text: string,
   /**
    * How to word a line this could not read. The importer passes the
@@ -91,25 +139,24 @@ export function parseDeckText(
    */
   unparsed: (line: number, raw: string) => string = (line, raw) =>
     `Line ${line}: cannot parse "${raw}"`,
-): {
-  lines: ParsedLine[];
-  errors: string[];
-} {
+): ParsedDeck[] {
   // JSON-array format (app.digicamoe.cn etc.) — try it first when the text
   // looks like a JSON array; fall through to line parsing otherwise.
   const trimmed = text.trim();
   if (trimmed.startsWith("[")) {
     const json = tryParseJsonDeck(trimmed);
-    if (json) return json;
+    if (json) return [json];
   }
 
-  const lines: ParsedLine[] = [];
-  const errors: string[] = [];
+  // The text cut at every line that could be a name, which `title` words as
+  // an error for when it turns out not to be one.
+  type Part = ParsedDeck & { title?: string };
+  const parts: Part[] = [{ lines: [], errors: [] }];
   const raw = text.split(/\r?\n/);
   for (let i = 0; i < raw.length; i++) {
     const ln = raw[i].trim();
-    if (!ln) continue;
-    if (COMMENT_OR_SECTION.test(ln)) continue;
+    if (!ln || COMMENT_OR_SECTION.test(ln) || isPartLabel(ln)) continue;
+    const part = parts[parts.length - 1];
 
     // Try pattern 1: qty first, code immediately after
     let m = ln.match(LINE_PATTERNS[0]);
@@ -117,7 +164,7 @@ export function parseDeckText(
       const qty = parseInt(m[1], 10);
       const code = m[2].toUpperCase();
       const name = m[3]?.trim() || undefined;
-      lines.push({ qty, code, name });
+      part.lines.push({ qty, code, name });
       continue;
     }
     // Pattern 2: qty + name + code (code at end)
@@ -126,12 +173,35 @@ export function parseDeckText(
       const qty = parseInt(m[1], 10);
       const name = m[2].trim();
       const code = m[3].toUpperCase();
-      lines.push({ qty, code, name });
+      part.lines.push({ qty, code, name });
       continue;
     }
-    errors.push(unparsed(i + 1, ln));
+    const error = unparsed(i + 1, ln);
+    const name = titleOf(ln);
+    if (name) parts.push({ name, title: error, lines: [], errors: [] });
+    else part.errors.push(error);
   }
-  return { lines, errors };
+
+  const decks: ParsedDeck[] = [];
+  // Said before the first card: a heading over all the decks, usually. Only
+  // worth reporting when no cards follow it at all.
+  const preamble: string[] = [];
+  for (const { title, ...part } of parts) {
+    const above = decks.at(-1);
+    const said = title ? [title, ...part.errors] : part.errors;
+    if (!above && part.lines.length === 0) {
+      preamble.push(...said);
+    } else if (
+      above &&
+      copies(above) + copies(part) <= DECK_TARGET.main + DECK_TARGET.egg
+    ) {
+      above.lines.push(...part.lines);
+      above.errors.push(...said);
+    } else {
+      decks.push(part);
+    }
+  }
+  return decks.length ? decks : [{ lines: [], errors: preamble }];
 }
 
 export type DeckCardForExport = {

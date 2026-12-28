@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   createDeckAction,
-  importDeckAction,
+  importDecksAction,
 } from "@/app/[game]/actions";
 import {
   MissingCardsTool,
@@ -19,12 +19,13 @@ import { useI18n } from "@/lib/i18n/client";
  * The deck-name input is shared between two actions:
  *   - "＋ 创建"           → submit form, server creates empty deck
  *   - "⇣ 从剪贴板导入"    → reads navigator.clipboard.readText() then
- *                            POSTs name + text to importDeckAction
+ *                            POSTs name + text to importDecksAction
  *
  * That's the whole import flow now — no textarea, no panel. The
- * importDeckAction's existing fallback (auto-pick Lv6 hero name + cover
+ * importDecksAction's existing fallback (auto-pick Lv6 hero name + cover
  * for Digimon when name is empty) still applies, so users CAN leave the
- * name blank and let import name it from the deck contents.
+ * name blank and let import name it from the deck contents. One deck opens;
+ * of several, the list is where they all are.
  *
  * 缺卡统计 keeps its toggle-panel-below pattern. 卡组对比 used to sit here
  * too, as an A/B picker over every deck; it now lives on the deck page
@@ -100,23 +101,23 @@ export function DecksToolbar({
       return;
     }
     startTransition(async () => {
-      const r = await importDeckAction(buildFD({ text }));
-      if (r.ok && r.deckId) {
-        // One line only — we're about to navigate to the deck, whose info
-        // bar carries the detail (parse errors / banned / pair / overlimit).
-        const bits: string[] = [m.decks.imported(r.imported ?? 0)];
-        if (r.missing && r.missing.length > 0) {
-          bits.push(m.decks.notInDb(r.missing.length));
-        }
-        setNotice({ tone: "ok", text: "✓ " + bits.join(" · ") });
-        setName("");
-        router.push(`/${game}/decks/${r.deckId}`);
-      } else {
-        setNotice({
-          tone: "error",
-          text: r.error ?? m.decks.importFailed,
-        });
+      const r = await importDecksAction(buildFD({ text }));
+      if (!r.ok) {
+        setNotice({ tone: "error", text: r.error });
+        return;
       }
+      // One line only — a deck's own info bar carries the detail (parse
+      // errors / banned / pair / overlimit).
+      const several = r.deckIds.length > 1;
+      const bits: string[] = [
+        several
+          ? m.decks.importedDecks(r.deckIds.length)
+          : m.decks.imported(r.imported),
+      ];
+      if (r.missing.length > 0) bits.push(m.decks.notInDb(r.missing.length));
+      setNotice({ tone: "ok", text: "✓ " + bits.join(" · ") });
+      setName("");
+      if (!several) router.push(`/${game}/decks/${r.deckIds[0]}`);
     });
   }
 

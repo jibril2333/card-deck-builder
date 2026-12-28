@@ -1,5 +1,5 @@
 /**
- * Pasted deck list in, deck out.
+ * Pasted deck lists in, decks out.
  *
  * Reads the digimoncard.io, DCGO and community formats. Used by the website's
  * import button and by `POST /api/v1/decks/import`; whoever calls it does the
@@ -9,7 +9,7 @@
 import { stripAltArt } from "@/lib/alt-art";
 import * as digimon from "@/lib/db/digimon";
 import { getDB } from "@/lib/db/connection";
-import { parseDeckText } from "@/lib/deck-formats";
+import { parseDecks, type ParsedDeck } from "@/lib/deck-formats";
 import { buildSetOrder, deckVersionOf } from "@/lib/deck-version";
 import { GAMES } from "@/lib/games";
 import type { Messages } from "@/lib/i18n/messages";
@@ -17,25 +17,30 @@ import { isEmptyReport, type ImportReport } from "@/lib/import-report";
 
 const STANDARD_MAX = 4;
 
+/** As long as a deck's name may be. */
+const NAME_MAX = 100;
+
 export type ImportResult =
-  | { ok: true; deckId: string; imported: number; missing: string[] }
+  | { ok: true; deckIds: string[]; imported: number; missing: string[] }
   | { ok: false; error: string };
 
 type Placed = { card: digimon.DigimonCard; qty: number };
 
-export function importDeck(input: {
+/** Makes every deck in the text, or none of them. */
+export function importDecks(input: {
   userId: string;
-  /** Empty: the deck is named after its most played Lv.6 card. */
+  /** For the first deck; empty: the name in the text. */
   name: string;
   text: string;
   m: Messages;
-  /** The new deck's id, when the caller has one to give. See createDeck. */
-  id?: string;
+  /** The nth new deck's id, when the caller has them to give. See createDeck. */
+  idOf?: (n: number) => string;
 }): ImportResult {
   const { userId, text, m } = input;
   if (!text.trim()) return { ok: false, error: m.deck.pasteDeckText };
-  const { lines, errors } = parseDeckText(text, m.deck.unparsedLine);
-  if (lines.length === 0) {
+  const decks = parseDecks(text, m.deck.unparsedLine);
+  if (decks[0].lines.length === 0) {
+    const { errors } = decks[0];
     return {
       ok: false,
       error: m.deck.nothingParsed(
@@ -44,47 +49,62 @@ export function importDeck(input: {
     };
   }
 
-  const { plan, report } = place(lines);
-  if (errors.length) report.unparsed = errors.slice(0, 10);
-
-  // The hero names the deck and is its cover, but only when the importer left
-  // the name to us: whichever Lv.6 card has the most copies, then by name.
-  const hero = input.name
-    ? undefined
-    : plan
-        .filter((p) => p.card.level === 6)
-        .sort((a, b) => b.qty - a.qty || a.card.name.localeCompare(b.card.name))
-        .at(0)?.card;
-
-  const deckId = getDB("digimon")
-    .transaction((): string => {
-      const id = digimon.createDeck({
-        id: input.id,
-        user_id: userId,
-        name: input.name || hero?.name || "Imported Deck",
-        import_report: isEmptyReport(report) ? null : JSON.stringify(report),
-        accent_color: GAMES.digimon.accent,
-      });
-      for (const p of plan) {
-        digimon.setDeckCardQuantity(userId, id, p.card.id, p.qty);
-      }
-      // After the cards: a cover that is not in the deck renders blank.
-      if (hero) digimon.setDeckCover(userId, id, hero.id);
-      // Dated by its own contents: the newest pack any card in it needs. Null
-      // on a card pool that has no `card_sets` rows yet.
-      const version = deckVersionOf(
-        plan.map((p) => p.card),
-        buildSetOrder(digimon.listCardSets()),
+  return getDB("digimon")
+    .transaction((): ImportResult => {
+      const made = decks.map((deck, n) =>
+        importDeck(userId, deck, {
+          id: input.idOf?.(n),
+          name: (n === 0 && input.name) || deck.name?.slice(0, NAME_MAX),
+        }),
       );
-      if (version) digimon.updateDeckMeta(userId, id, { version });
-      return id;
+      return {
+        ok: true,
+        deckIds: made.map((d) => d.id),
+        imported: made.reduce((sum, d) => sum + d.cards, 0),
+        missing: made.flatMap((d) => d.missing),
+      };
     })
     .immediate();
+}
+
+function importDeck(
+  userId: string,
+  deck: ParsedDeck,
+  given: { id?: string; name?: string },
+): { id: string; cards: number; missing: string[] } {
+  const { plan, report } = place(deck.lines);
+  if (deck.errors.length) report.unparsed = deck.errors.slice(0, 10);
+
+  // The hero is the deck's cover, and its name when nobody gave one:
+  // whichever Lv.6 card has the most copies, then by name.
+  const hero = plan
+    .filter((p) => p.card.level === 6)
+    .sort((a, b) => b.qty - a.qty || a.card.name.localeCompare(b.card.name))
+    .at(0)?.card;
+
+  const id = digimon.createDeck({
+    id: given.id,
+    user_id: userId,
+    name: given.name || hero?.name || "Imported Deck",
+    import_report: isEmptyReport(report) ? null : JSON.stringify(report),
+    accent_color: GAMES.digimon.accent,
+  });
+  for (const p of plan) {
+    digimon.setDeckCardQuantity(userId, id, p.card.id, p.qty);
+  }
+  // After the cards: a cover that is not in the deck renders blank.
+  if (hero) digimon.setDeckCover(userId, id, hero.id);
+  // Dated by its own contents: the newest pack any card in it needs. Null
+  // on a card pool that has no `card_sets` rows yet.
+  const version = deckVersionOf(
+    plan.map((p) => p.card),
+    buildSetOrder(digimon.listCardSets()),
+  );
+  if (version) digimon.updateDeckMeta(userId, id, { version });
 
   return {
-    ok: true,
-    deckId,
-    imported: plan.length,
+    id,
+    cards: plan.reduce((sum, p) => sum + p.qty, 0),
     missing: (report.missing ?? []).map((x) => x.code),
   };
 }

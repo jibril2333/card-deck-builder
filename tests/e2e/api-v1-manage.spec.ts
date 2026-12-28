@@ -44,6 +44,33 @@ test("a pasted list becomes a deck, and says what it left out", async ({
   expect((await api.delete(url)).status).toBe(204);
 });
 
+test("one text can hold several decks, each under its name", async ({
+  request,
+}) => {
+  const api = await client(request);
+  const text = "亚军\n40 BT1-001\n40 BT1-084\n\n季军\n40 BT1-084\n3 ZZ9-999\n";
+  const body = imported(text);
+  const made = await api.post("/decks/import", body);
+  expect(made.status).toBe(201);
+  expect(made.body.deck.name).toBe("亚军");
+
+  const ids: string[] = made.body.imported_deck_ids;
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(made.body.deck.id);
+  const second = await api.get(`/decks/${ids[1]}`);
+  expect(second.body.deck.name).toBe("季军");
+  expect(second.body.import_issues[0].message).toBe("未收录 ZZ9-999 ×3");
+
+  // The retry of a lost response finds both, and makes neither again.
+  const again = await api.post("/decks/import", body);
+  expect(again.status).toBe(200);
+  expect(again.body.imported_deck_ids).toEqual(ids);
+
+  for (const id of ids) {
+    expect((await api.delete(`/decks/${id}`)).status).toBe(204);
+  }
+});
+
 test("text with no cards in it makes no deck", async ({ request }) => {
   const api = await client(request);
   const body = imported("今天天气不错");

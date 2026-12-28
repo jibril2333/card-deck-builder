@@ -4620,14 +4620,14 @@
     "/decks/import": {
       "post": {
         "operationId": "importDeck",
-        "summary": "从文本导入新卡组",
+        "summary": "从文本导入新卡组,可一次多副",
         "responses": {
           "200": {
             "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeckDetail"
+                  "$ref": "#/components/schemas/ImportedDecks"
                 }
               }
             }
@@ -4736,7 +4736,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeckDetail"
+                  "$ref": "#/components/schemas/ImportedDecks"
                 }
               }
             }
@@ -9890,6 +9890,134 @@
         "additionalProperties": false,
         "description": "revision 是不透明的编辑状态版本。覆盖 name / notes / locked、每张卡的数量与已收集,以及同一共享卡池内其他卡组的同类状态和锁定状态;不含置顶、封面、配色、卡包版本、价格、翻译与图片抓取时间 —— 这些改变不会使一次写入变得不安全,放进去只会制造假冲突。GET 时 adjustments 为空;写入成功时可能带有裁剪原因。"
       },
+      "ImportedDecks": {
+        "type": "object",
+        "properties": {
+          "deck": {
+            "$ref": "#/components/schemas/DeckSummary"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "cover": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "card_id": {
+                "type": "string"
+              },
+              "variant": {
+                "type": "string",
+                "description": "卡图版本,原版为空字符串。取值见 GET /cards/{card_id} 的 images。"
+              }
+            },
+            "required": [
+              "card_id",
+              "variant"
+            ],
+            "additionalProperties": false
+          },
+          "auto_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "按卡组内的卡推算的版本。"
+          },
+          "import_issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "description": "导入时未能放入的内容,以 dismiss_import_issues 清除。"
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeckCard"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "main_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "egg_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "purchased": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "missing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "known_missing_price_yen": {
+                "type": "number",
+                "minimum": 0
+              },
+              "unpriced_missing_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "main_count",
+              "egg_count",
+              "total",
+              "purchased",
+              "missing",
+              "known_missing_price_yen",
+              "unpriced_missing_count"
+            ],
+            "additionalProperties": false
+          },
+          "adjustments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Adjustment"
+            }
+          },
+          "imported_deck_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "本次导入的全部卡组,按文本中的顺序,第一个即 deck。"
+          }
+        },
+        "required": [
+          "deck",
+          "notes",
+          "revision",
+          "can_edit",
+          "cover",
+          "auto_version",
+          "import_issues",
+          "cards",
+          "totals",
+          "adjustments",
+          "imported_deck_ids"
+        ],
+        "additionalProperties": false,
+        "description": "第一副卡组的详情,另附本次导入的全部卡组。"
+      },
       "CreateDeck": {
         "type": "object",
         "properties": {
@@ -10266,12 +10394,12 @@
           "name": {
             "type": "string",
             "maxLength": 100,
-            "description": "留空时以张数最多的 Lv.6 卡命名。"
+            "description": "第一副卡组的名称。留空时用文本中的卡组名,文本中没有则以张数最多的 Lv.6 卡命名。"
           },
           "text": {
             "type": "string",
             "maxLength": 50000,
-            "description": "卡组文本,支持 digimoncard.io、DCGO 与社区格式。"
+            "description": "卡组文本,支持 digimoncard.io、DCGO 与社区格式。可包含多副,每副的卡组名写在卡表的上一行。"
           }
         },
         "required": [

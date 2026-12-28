@@ -9,7 +9,7 @@ import { isGameId, type GameId } from "@/lib/games";
 import * as digimon from "@/lib/db/digimon";
 import * as deckWrite from "@/lib/deck-write";
 import { backupBeforeWrite } from "@/lib/db/connection";
-import { importDeck } from "@/lib/deck-import";
+import { importDecks, type ImportResult } from "@/lib/deck-import";
 import { isSearchableQuery } from "@/lib/search-terms";
 import { requireUser } from "@/lib/auth/session";
 import { field, formAction, z } from "./action-kit";
@@ -554,16 +554,12 @@ export const setPoolCardOwnedAction = formAction(
 );
 
 /**
- * Import a deck from pasted text. The work is lib/deck-import, which the
+ * Import the decks in a pasted text. The work is lib/deck-import, which the
  * native API uses too.
  */
-export async function importDeckAction(formData: FormData): Promise<{
-  ok: boolean;
-  deckId?: string;
-  imported?: number;
-  missing?: string[];
-  error?: string;
-}> {
+export async function importDecksAction(
+  formData: FormData,
+): Promise<ImportResult> {
   const m = await getMessages();
   const me = await requireUser();
   const game = String(formData.get("game"));
@@ -572,7 +568,7 @@ export async function importDeckAction(formData: FormData): Promise<{
   if (!isGameId(game)) return { ok: false, error: "invalid game" };
   backupBeforeWrite(game);
 
-  const done = importDeck({ userId: me.id, name: rawName, text, m });
+  const done = importDecks({ userId: me.id, name: rawName, text, m });
   if (done.ok) bumpDeckList(game);
   return done;
 }

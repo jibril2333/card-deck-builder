@@ -64,3 +64,22 @@ test("an imported list dates itself", async ({ page, context }) => {
   // Nobody typed a version: it comes from the newest card in what was pasted.
   await expect(picker(page)).toHaveValue("BT-01");
 });
+
+test("several lists in one text become several decks, and the list stays", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/digimon/decks");
+  await page.evaluate(() =>
+    navigator.clipboard.writeText(
+      "剪贴板一\n40 BT1-001\n40 BT1-084\n\n剪贴板二\n40 BT1-085\n",
+    ),
+  );
+
+  await page.getByRole("button", { name: /导入/ }).click();
+  await expect(page.getByText("✓ 导入 2 副卡组")).toBeVisible();
+  await expect(page).toHaveURL(/\/digimon\/decks$/);
+  await expect(page.getByText("剪贴板一")).toBeVisible();
+  await expect(page.getByText("剪贴板二")).toBeVisible();
+});
