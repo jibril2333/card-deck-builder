@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseReleaseDate, parseReleases } from "@/lib/scraper/releases";
+import {
+  codeInCards,
+  eventOf,
+  parseEventStart,
+  parseReleaseDate,
+  parseReleases,
+} from "@/lib/scraper/releases";
 
 const PAGE = "https://digimoncard.com/products/";
 
@@ -10,6 +16,8 @@ const product = (
   title: string,
   date: string | null,
   price = "240円（税込）",
+  /** The card list button: with a link, still without one, or not there. */
+  cards?: string,
 ) => `
 <article class="genrecol-pack spec itemWrap framecorner is-anchor js-${kind}" data-url="${href}">
   <div class="image"><img src="../images/products/${href}img_pkg.png" alt=""></div>
@@ -25,7 +33,13 @@ const product = (
     </dl></li>`
   }
     <li><dl class="maker"><dt>メーカー希望小売価格</dt><dd>${price}</dd></dl></li>
-  </ul>
+  </ul>${
+    cards === undefined
+      ? ""
+      : cards === ""
+        ? '<a class="btn_smallest unreleased"><span>カードリスト</span></a>'
+        : `<a class="btn_smallest" href="${cards}"><span>カードリスト</span></a>`
+  }
 </article>`;
 
 describe("parseReleases", () => {
@@ -44,6 +58,7 @@ describe("parseReleases", () => {
         price: 240,
         image_url: "https://digimoncard.com/images/products/pack/ver28/img_pkg.png",
         page_url: "https://digimoncard.com/products/pack/ver28/",
+        cards_url: null,
       },
     ]);
   });
@@ -61,10 +76,34 @@ describe("parseReleases", () => {
     ]);
   });
 
-  it("leaves out sleeves and Premium Bandai boxes", () => {
+  it("takes what Premium Bandai sells with cards in it, and no playmats", () => {
+    const html = [
+      product("premium", "goods/royal-knights.php", "デジモンカードゲーム PREMIUM BATTLE SET【PB-27】", "2027年3月", "6,600円（税込み）", ""),
+      product("premium", "goods/omegamon-binder-set.php", "デジモンカードゲーム オメガモンバインダーセット【PB-19】", "2025年1月発送予定", "8,000円（税込）", "/cards/?search=true&notes=オメガモン【PB-19】"),
+      product("premium", "goods/playmat_wargreymon.php", "デジモンカードゲーム プレイマット ウォーグレイモン【PB-03】", "2021年6月"),
+    ].join("");
+    expect(parseReleases(html, PAGE)).toMatchObject([
+      { code: "PB-27", release_date: "2027-03", cards_url: null },
+      {
+        code: "PB-19",
+        cards_url: `https://digimoncard.com/cards/?search=true&notes=${encodeURIComponent("オメガモン【PB-19】")}`,
+      },
+    ]);
+  });
+
+  it("keeps a Premium Bandai box whose number is left out, to look it up", () => {
+    const html = [
+      product("premium", "goods/nexus-of-digimon/", "デジモンカードゲーム TAMER’S CARD SET", "2026年11月より 順次発送予定", "24,200円（税込）", "/cards/?free=x"),
+      product("premium", "goods/sleeve_digimon25th.php", "デジモンカードゲーム スリーブセット", "2022年11月発送予定"),
+    ].join("");
+    expect(parseReleases(html, PAGE)).toMatchObject([
+      { code: null, name: "TAMER’S CARD SET", release_date: "2026-11" },
+    ]);
+  });
+
+  it("leaves out sleeves", () => {
     const html = [
       product("goods", "goods/sleeve_20.php", "デジモンカードゲーム スリーブ Ver.4", "2026年12月"),
-      product("premium", "goods/royal-knights.php", "デジモンカードゲーム PREMIUM BATTLE SET【PB-27】", "2027年3月"),
       product("goods", "goods/limited-lm-07.php", "デジモンカードゲーム リミテッドカードパック ANOTHER KNIGHT【LM-07】", "2026年3月発送予定", "3,300円（税込）"),
     ].join("");
     expect(parseReleases(html, PAGE)).toMatchObject([
@@ -87,6 +126,46 @@ describe("parseReleases", () => {
       null,
       "2026-05-16",
     ]);
+  });
+});
+
+describe("codeInCards", () => {
+  const from = (source: string) =>
+    `<dl><dt class="cardInfoTit">入手情報</dt>
+      <dd class="cardInfoData">
+        ${source}              <ul></ul></dd></dl>`;
+
+  it("reads the number off the cards, however the name is spaced", () => {
+    const html = from("TAMER'S CARD SET -NEXUS-【PB-24】");
+    expect(codeInCards(html, "TAMER’S CARD SET  - NEXUS -")).toBe("PB-24");
+  });
+
+  it("does not take another product's number", () => {
+    // One product's button leads to the cards of another.
+    const html = from("TAMER'S EVOLUTION BOX2【PB-06】");
+    expect(codeInCards(html, "メモリアルコレクション 25th Anniversary")).toBeNull();
+    expect(codeInCards(from("メモリアルレジェンドコレクション"), "メモリアルレジェンドコレクション")).toBeNull();
+  });
+});
+
+describe("the date of a pack sold at an event first", () => {
+  it("follows the product page to the event and reads its first day", () => {
+    const productPage = `
+      <nav><a href="/event/2025/other/">イベント</a></nav>
+      <main id="mainCol"><a class="btn" href="../../event/2026/dc1-gp/season2/">DC-1</a></main>`;
+    expect(eventOf(productPage, "https://digimoncard.com/products/goods/limited-lm-09.php")).toBe(
+      "https://digimoncard.com/event/2026/dc1-gp/season2/",
+    );
+    expect(
+      parseEventStart(`<dl>
+        <dt>開催日時</dt>
+        <dd>2026年12月26日(土) ～ 2027年1月17日(日)</dd></dl>`),
+    ).toBe("2026-12-26");
+  });
+
+  it("is null without one", () => {
+    expect(eventOf("<main></main>", PAGE)).toBeNull();
+    expect(parseEventStart("<dl></dl>")).toBeNull();
   });
 });
 

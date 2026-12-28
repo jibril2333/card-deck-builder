@@ -5,8 +5,9 @@
  * the ones around their release are read. The first run reads all of them,
  * about 80 pages; after that it is one to four.
  *
- * An announced pack is not on the card list yet. Its cards are the ones whose
- * product titles name it.
+ * A pack is on the card list under its category, and what Premium Bandai sells
+ * where the product list links to. An announced one is not on it yet: its cards
+ * are the ones whose product titles name it.
  *
  *   npx tsx scripts/scrape-digimon-set-cards.ts [--dry-run]
  */
@@ -35,14 +36,20 @@ async function main() {
 
   const due = db
     .prepare(
-      `SELECT s.code, s.category FROM card_sets s
-         LEFT JOIN set_releases r ON r.code = s.code
-        WHERE s.category <> ''
-          AND (r.release_date > date('now', '-60 days')
-               OR NOT EXISTS (SELECT 1 FROM set_cards c WHERE c.set_code = s.code))
-        ORDER BY s.release_order DESC`,
+      `SELECT code, url FROM (
+         SELECT s.code, @list || s.category AS url, r.release_date, s.release_order
+           FROM card_sets s LEFT JOIN set_releases r ON r.code = s.code
+          WHERE s.category <> ''
+         UNION ALL
+         SELECT code, cards_url, release_date, 0 FROM set_releases
+          WHERE cards_url IS NOT NULL
+            AND code NOT IN (SELECT code FROM card_sets WHERE category <> '')
+       ) p
+        WHERE release_date > date('now', '-60 days')
+           OR NOT EXISTS (SELECT 1 FROM set_cards c WHERE c.set_code = p.code)
+        ORDER BY release_order DESC`,
     )
-    .all() as { code: string; category: string }[];
+    .all({ list: LIST_URL }) as { code: string; url: string }[];
 
   const remove = db.prepare("DELETE FROM set_cards WHERE set_code = ?");
   const insert = db.prepare(
@@ -63,14 +70,14 @@ async function main() {
   };
 
   let failed = 0;
-  for (const [i, { code, category }] of due.entries()) {
+  for (const [i, { code, url }] of due.entries()) {
     reportProgress(
       { script: "scrape-digimon-set-cards", done: i, total: due.length, note: code },
       true,
     );
     if (i > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
     try {
-      const res = await fetchWithRetry(LIST_URL + category, {
+      const res = await fetchWithRetry(url, {
         headers: { "user-agent": UA },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -87,7 +94,7 @@ async function main() {
   const announced = db
     .prepare(
       `SELECT code FROM set_releases
-        WHERE code NOT IN (SELECT code FROM card_sets)`,
+        WHERE cards_url IS NULL AND code NOT IN (SELECT code FROM card_sets)`,
     )
     .all() as { code: string }[];
   const titled = db

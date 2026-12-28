@@ -1379,6 +1379,15 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    id: 47,
+    name: "set_releases.cards_url — the card list of a pack without a category",
+    up: (db) => {
+      // What Premium Bandai sells is not in the card list's pack menu, where
+      // `card_sets.category` is from. Filled in by the next refresh.
+      db.exec("ALTER TABLE set_releases ADD COLUMN cards_url TEXT");
+    },
+  },
 ];
 
 export const TARGET_SCHEMA_VERSION = MIGRATIONS.reduce(
