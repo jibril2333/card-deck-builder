@@ -32,6 +32,8 @@ export type NtfyConfig = {
    * link; absent = never set, and the panel offers the address it is open at.
    */
   siteUrl?: string;
+  /** Until when the phone's app opens, as the app last said; absent = no app. */
+  appUntil?: string;
 };
 
 /** Most of the cards a deck is short of cost under ¥100. */
@@ -108,6 +110,7 @@ export function parseNtfyConfig(raw: unknown): NtfyConfig {
     priceDrops: o.priceDrops === undefined ? true : Boolean(o.priceDrops),
     priceDropMin: yen(o.priceDropMin),
     siteUrl,
+    appUntil: str(o.appUntil) || undefined,
   };
 }
 

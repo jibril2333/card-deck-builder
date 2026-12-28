@@ -194,7 +194,12 @@ test("maintenance is the administrators'", async ({ request }) => {
   for (const path of ["/admin/refresh", "/admin/ntfy/test"]) {
     expect((await someone.post(path, {})).status, path).toBe(403);
   }
-  for (const path of ["/admin/schedule", "/admin/ntfy", "/admin/backup"]) {
+  for (const path of [
+    "/admin/schedule",
+    "/admin/ntfy",
+    "/admin/ntfy/app",
+    "/admin/backup",
+  ]) {
     expect((await someone.put(path, {})).status, path).toBe(403);
   }
 });
@@ -268,6 +273,20 @@ test("a saved secret never comes back, and is kept", async ({ request }) => {
   });
   expect(
     (await api.put("/admin/ntfy", { ...ntfy, site_url: "http://a b" })).status,
+  ).toBe(400);
+
+  // The app's own word survives a change of the settings, and the other way
+  // round.
+  const until = "2030-01-02T03:04:05.000Z";
+  const app = await api.put("/admin/ntfy/app", { opens_until: until });
+  expect(app.status).toBe(204);
+  await api.put("/admin/ntfy", { ...ntfy, topic: "third" });
+  const file = JSON.parse(
+    fs.readFileSync(path.join(dir(), "ntfy.json"), "utf8"),
+  );
+  expect(file).toMatchObject({ appUntil: until, topic: "third", token });
+  expect(
+    (await api.put("/admin/ntfy/app", { opens_until: "soon" })).status,
   ).toBe(400);
 
   const secret = "r2_api_secret_value";

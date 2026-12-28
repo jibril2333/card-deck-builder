@@ -24,7 +24,7 @@ import { ntfyReady, type NtfyConfig } from "./ntfy-config";
 import { formatPrice } from "./price-format";
 import type { PriceDrop } from "./price-watch";
 import type { RefreshFailure, RefreshOutcome } from "./refresh-result";
-import { SITE_NTFY_TAG, SITE_SHORT_NAME } from "./site";
+import { APP_SCHEME, SITE_NTFY_TAG, SITE_SHORT_NAME } from "./site";
 
 /** The JSON summary `diff-refresh.ts` prints on its last stdout line. */
 export type RefreshSummary = {
@@ -223,7 +223,7 @@ export async function sendNtfy(
         message: note.body || note.title,
         priority: note.priority,
         tags: [SITE_NTFY_TAG, ...(note.warning ? ["warning"] : [])],
-        click: note.click || undefined,
+        ...tap(cfg, note.click),
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -240,6 +240,23 @@ export async function sendNtfy(
     };
   }
   return { ok: true };
+}
+
+/**
+ * What a tap opens: the phone's app while it runs, the page otherwise.
+ *
+ * Decided here because ntfy opens one address and tries no other when that
+ * fails. For an app that was removed since, the page is behind a button.
+ */
+function tap(cfg: NtfyConfig, page: string) {
+  if (!page) return {};
+  const app = Date.parse(cfg.appUntil ?? "") > Date.now();
+  if (!app || !URL.canParse(page)) return { click: page };
+  return {
+    // The app knows the website's own paths.
+    click: `${APP_SCHEME}://${new URL(page).pathname}`,
+    actions: [{ action: "view", label: "打开网页", url: page }],
+  };
 }
 
 /** The page a push opens; no link without an address. */

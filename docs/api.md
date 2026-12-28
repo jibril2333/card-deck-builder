@@ -19,7 +19,7 @@ The endpoints: `/meta`, `/session` (POST/GET/DELETE), `/accounts` (POST),
 `/pools/{id}/cards/{card_id}` (PUT), `/restrictions`, `/rules`, and for
 administrators `/admin/refresh` (GET/POST), `/admin/schedule` (GET/PUT),
 `/admin/changes`, `/admin/changes/{run_at}`, `/admin/ntfy` (GET/PUT),
-`/admin/ntfy/test` (POST), `/admin/backup` (GET/PUT). Everything except
+`/admin/ntfy/app` (PUT), `/admin/ntfy/test` (POST), `/admin/backup` (GET/PUT). Everything except
 `/meta`, the login and `/accounts` needs `Authorization: Bearer <token>`.
 
 A phone keeps the version of the app it was given. Add fields and endpoints

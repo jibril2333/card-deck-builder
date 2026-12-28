@@ -53,14 +53,29 @@ export function saveNtfy(
     ...incoming,
     token: incoming.token || current.token,
     siteUrl: incoming.siteUrl ?? current.siteUrl,
+    appUntil: current.appUntil,
   };
+  const saved = keepNtfy(next);
+  return saved.ok ? { ok: true, config: ntfyView(next) } : saved;
+}
+
+/** The app calls this each time it opens; mostly there is nothing to write. */
+export function saveAppUntil(appUntil: string): ReturnType<typeof keepNtfy> {
+  const current = readNtfyConfig();
+  if (current.appUntil === appUntil) return { ok: true };
+  return keepNtfy({ ...current, appUntil });
+}
+
+function keepNtfy(
+  next: NtfyConfig,
+): { ok: true } | { ok: false; reason: "cannotWriteConfig" } {
   try {
     writeNtfyConfig(next);
+    return { ok: true };
   } catch (err) {
     console.error("[admin/ntfy] write failed:", err);
     return { ok: false, reason: "cannotWriteConfig" };
   }
-  return { ok: true, config: ntfyView(next) };
 }
 
 export function backupView(c: BackupConfig = readBackupConfig()) {

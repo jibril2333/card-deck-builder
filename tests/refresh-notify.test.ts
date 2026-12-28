@@ -300,6 +300,34 @@ describe("notify-refresh.ts", () => {
     expect((body as { message: string }).message).toContain("禁限");
   });
 
+  it("opens the app while the phone has one that runs, the page otherwise", async () => {
+    const push = async (settings: Record<string, unknown>) =>
+      (
+        await run(
+          ["ok", JSON.stringify({ cardsAdded: 1, total: 1 })],
+          {},
+          settings,
+        )
+      ).body as { click?: string; actions?: unknown };
+    const siteUrl = SITE;
+    const page = `${SITE}/digimon/new`;
+    const inDays = (n: number) =>
+      new Date(Date.now() + n * 86_400_000).toISOString();
+
+    const app = await push({ siteUrl, appUntil: inDays(1) });
+    expect(app.click).toBe("dcgdeck:///digimon/new");
+    expect(app.actions).toEqual([
+      { action: "view", label: "打开网页", url: page },
+    ]);
+    // Expired, never there, or not a date at all.
+    for (const appUntil of [inDays(-1), undefined, "soon"]) {
+      const { click, actions } = await push({ siteUrl, appUntil });
+      expect(click).toBe(page);
+      expect(actions).toBeUndefined();
+    }
+    expect((await push({ appUntil: inDays(1) })).click).toBeUndefined();
+  }, 30_000);
+
   it("sends nothing for a run that changed nothing", async () => {
     const r = await run(["ok", JSON.stringify({ total: 0 })], {});
     expect(r.body).toBeUndefined();

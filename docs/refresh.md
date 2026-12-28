@@ -133,6 +133,14 @@ only other emoji is ⚠️, for something broken. A title names one thing — a 
 list change before a failure, a failure before new cards — and a tap opens the
 page for it.
 
+With the iOS app on the phone a tap opens the app instead. ntfy opens one
+address and tries no other when that fails, so the choice is made when the push
+is sent: whenever the app comes to the front it tells
+`PUT /api/v1/admin/ntfy/app` until when its signature is valid (seven days with
+a free developer account), and until then `click` is the app's own link,
+`dcgdeck://` with the path of the page. The page itself is then behind the
+打开网页 button, for a phone the app was removed from.
+
 Everything is set in 设置 → 更新通知 and stored in `ntfy.json` (0600): server,
 topic, token, 通知跳转网址 and the drop alert. The scripts that send have no
 request to take an address from, so the panel offers the one it is open at;
