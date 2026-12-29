@@ -106,9 +106,6 @@ export async function DeckPurchaseSummary({
             ) : null}
           </Link>
         </div>
-        <span className="text-[10px] text-[var(--color-muted-fg)] whitespace-nowrap">
-          {m.deckCards.legend}
-        </span>
       </div>
       {/* What is still missing, ready to drop into the shop's cart.
         Only PAO for now — it is the shop whose cart API takes a

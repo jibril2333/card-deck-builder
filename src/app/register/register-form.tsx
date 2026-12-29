@@ -30,13 +30,12 @@ export function RegisterForm({ initialInvite }: { initialInvite: string }) {
     <form action={onSubmit} className="space-y-3">
       <label className="block">
         <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-muted-fg)]">
-          {m.auth.inviteCodeLabel}
+          {m.auth.inviteCode}
         </span>
         <Input
           name="invite"
           required
           defaultValue={initialInvite}
-          placeholder={m.auth.invitePlaceholder}
           autoComplete="off"
           spellCheck={false}
           className="mt-1 font-mono"
@@ -51,7 +50,6 @@ export function RegisterForm({ initialInvite }: { initialInvite: string }) {
           name="display_name"
           required
           maxLength={40}
-          placeholder={m.auth.nicknamePlaceholder}
           className="mt-1"
         />
       </label>

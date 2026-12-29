@@ -189,16 +189,13 @@ export default async function DecksPage({
                   {mineDecks.some((d) => d.pinned) ? (
                     <>
                       <section className="mb-6">
-                        <header className="flex items-baseline justify-between mb-2">
+                        <header className="mb-2">
                           <h2 className="text-sm font-semibold text-[var(--color-accent)] uppercase tracking-wide">
                             {m.decks.pinned}{" "}
                             <span className="text-[var(--color-muted-fg)] font-normal normal-case">
                               ({mineDecks.filter((d) => d.pinned).length})
                             </span>
                           </h2>
-                          <span className="text-[11px] text-[var(--color-muted-fg)]">
-                            {m.decks.tipPinned}
-                          </span>
                         </header>
                         <DecksGrid
                           game={game}
@@ -228,18 +225,13 @@ export default async function DecksPage({
                     </>
                   ) : mineDecks.length > 0 ? (
                     <section className="mb-6">
-                      <header className="flex items-baseline justify-between mb-2">
+                      <header className="mb-2">
                         <h2 className="text-sm font-semibold text-[var(--color-muted-fg)] uppercase tracking-wide">
                           {m.decks.mine}{" "}
                           <span className="text-[var(--color-muted-fg)] font-normal normal-case">
                             ({mineDecks.length})
                           </span>
                         </h2>
-                        {mineDecks.length > 1 ? (
-                          <span className="text-[11px] text-[var(--color-muted-fg)]">
-                            {m.decks.tipMine}
-                          </span>
-                        ) : null}
                       </header>
                       <DecksGrid
                         game={game}
@@ -260,7 +252,7 @@ export default async function DecksPage({
                         <h2 className="text-sm font-semibold text-[var(--color-muted-fg)] uppercase tracking-wide">
                           {m.decks.friends}{" "}
                           <span className="text-[var(--color-muted-fg)] font-normal normal-case">
-                            {m.decks.friendsCount(otherDecks.length)}
+                            ({otherDecks.length})
                           </span>
                         </h2>
                       </header>

@@ -588,17 +588,14 @@ async function DigimonDetail({
           <div className="grid grid-cols-2 gap-3 text-xs text-[var(--color-muted-fg)] pt-3 border-t border-[var(--color-border)]">
             <Stat label={m.card.artist} value={card.artist} />
             {card.source_url ? (
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-wide">{m.card.source}</span>
-                <a
-                  href={card.source_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm underline truncate"
-                >
-                  {m.card.viewPage}
-                </a>
-              </div>
+              <a
+                href={card.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm underline truncate self-end"
+              >
+                {new URL(card.source_url).host} ↗
+              </a>
             ) : null}
           </div>
         </div>

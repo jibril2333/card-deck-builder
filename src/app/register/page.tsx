@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { findInvite } from "@/lib/auth/repo";
 import { RegisterForm } from "./register-form";
+import { SITE_NAME } from "@/lib/site";
 import { getMessages } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
@@ -38,7 +39,7 @@ export default async function RegisterPage({
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{m.auth.register}</h1>
           <p className="text-sm text-[var(--color-muted-fg)] mt-1">
-            {m.auth.registerIntro}
+            {SITE_NAME}
           </p>
         </div>
 

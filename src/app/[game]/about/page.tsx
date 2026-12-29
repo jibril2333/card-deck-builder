@@ -132,9 +132,6 @@ async function DigimonAbout({ keywords }: { keywords: GlossaryEntry[] }) {
           {id === "deckbuilding" ? (
             <>
               <H>{m.about.keywords}</H>
-              <P className="!mt-0 text-xs">
-                {m.about.keywordsNote(keywords.length)}
-              </P>
               <KeywordList items={keywords} />
             </>
           ) : null}

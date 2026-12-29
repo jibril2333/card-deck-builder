@@ -68,15 +68,13 @@ export default section({
     battleText:
       "攻击时双方比 **DP**：DP 高的存活、低的被删除（destroy），相等则两败俱伤。攻击安全区时翻开顶部 1 张安全卡结算其效果，再和攻击者比 DP。",
     keywords: "关键字（Keywords）",
-    keywordsNote: (n: number) =>
-      `共 ${n} 个,取自官方卡表的关键字表,按名称排序,随卡表更新。每条给出英/中/日三种卡面写法。数值或指定卡不同的写法(＜Draw 1＞ 与 ＜Draw 2＞)按规则 16-2 视为同一个关键字,合并成一条。`,
     deckbuilding: "构筑规则",
     deckbuildingText:
       "主卡组恰好 **50** 张；蛋卡组 **0–5** 张（独立洗牌、独立堆叠）；同名卡（按卡名计）每副卡组最多 **4** 张。本工具不强制这些规则，超出会在卡组页给出红字提示。",
     resources: "资源",
     officialCardList: "官方卡表：",
     comprehensiveRules: "综合规则：",
-    imageSource: "卡牌图片来源：world.digimoncard.com（已写入数据库 image_url）",
+    imageSource: "卡牌图片来源：world.digimoncard.com",
   },
   ja: {
     intro:
@@ -139,8 +137,6 @@ export default section({
     battleText:
       "戦闘では **DP** を比べます:高い方が残り、低い方は消滅し、同じなら相打ちです。セキュリティへのアタックでは上の 1 枚をめくって効果を処理し、そのうえでアタック側と DP を比べます。",
     keywords: "キーワード(Keywords)",
-    keywordsNote: (n) =>
-      `全 ${n} 件。公式カードリストのキーワード一覧から取得し、名前順に並べ、カードリストの更新に追随します。各項目に英語・中国語・日本語のカード上の表記を載せています。数値や指定カードだけが違う表記(＜Draw 1＞ と ＜Draw 2＞)は、ルール 16-2 により同じキーワードとして 1 件にまとめています。`,
     deckbuilding: "構築ルール",
     deckbuildingText:
       "メインデッキはちょうど **50** 枚、デジタマデッキは **0–5** 枚(別々にシャッフルし、別々に置きます)。同名カード(カード名で判定)は 1 デッキに **4** 枚までです。このツールはこれらを強制せず、超えた場合はデッキページに赤字で表示します。",
@@ -148,7 +144,7 @@ export default section({
     officialCardList: "公式カードリスト:",
     comprehensiveRules: "総合ルール:",
     imageSource:
-      "カード画像の出典:world.digimoncard.com(データベースの image_url に記録)",
+      "カード画像の出典:world.digimoncard.com",
   },
   en: {
     intro:
@@ -211,8 +207,6 @@ export default section({
     battleText:
       "Battles compare **DP**: the higher one survives, the lower one is deleted, and equal DP deletes both. Attacking security flips the top card, resolves it, and then compares DP with the attacker.",
     keywords: "Keywords",
-    keywordsNote: (n) =>
-      `${n} in all, taken from the official card list's keyword table, sorted by name and updated with the card list. Each one is given as it is printed in English, Chinese and Japanese. Spellings that differ only in a number or a named card (＜Draw 1＞ and ＜Draw 2＞) are one keyword by rule 16-2 and share an entry.`,
     deckbuilding: "Deck building",
     deckbuildingText:
       "The main deck is exactly **50** cards; the egg deck is **0–5** (shuffled and kept separately); at most **4** cards with the same name per deck. This tool does not enforce any of it — it points the excess out in red on the deck page.",
@@ -220,6 +214,6 @@ export default section({
     officialCardList: "Official card list: ",
     comprehensiveRules: "Comprehensive rules: ",
     imageSource:
-      "Card images come from world.digimoncard.com (stored as image_url in the database)",
+      "Card images come from world.digimoncard.com",
   },
 });

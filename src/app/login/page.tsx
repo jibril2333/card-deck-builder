@@ -37,14 +37,13 @@ export default async function LoginPage({
         <LoginForm next={next} />
 
         <div className="text-xs text-[var(--color-muted-fg)] pt-4 border-t border-[var(--color-border)]">
-          {m.auth.noAccountBefore}
+          {m.auth.noAccount}
           <Link
             href="/register"
-            className="text-[var(--color-accent)] underline mx-1"
+            className="text-[var(--color-accent)] underline ml-1"
           >
-            {m.auth.inviteCode}
+            {m.auth.register}
           </Link>
-          {m.auth.noAccountAfter}
         </div>
       </div>
     </main>

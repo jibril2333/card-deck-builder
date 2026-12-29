@@ -130,16 +130,12 @@ export default async function RestrictionsPage({
               {pairGroups.length > 0 ? m.restrictions.pairCount(pairGroups.length) : ""})
             </span>
           </h1>
-          <p className="text-xs text-[var(--color-muted-fg)] mt-1">
-            {m.restrictions.byIdentity}
-            {lastSync ? (
-              <>
-                {" "}
-                {m.restrictions.lastSync}{" "}
-                <span className="tabular-nums">{lastSync.slice(0, 10)}</span>
-              </>
-            ) : null}
-          </p>
+          {lastSync ? (
+            <p className="text-xs text-[var(--color-muted-fg)] mt-1">
+              {m.restrictions.lastSync}{" "}
+              <span className="tabular-nums">{lastSync.slice(0, 10)}</span>
+            </p>
+          ) : null}
         </header>
 
         {rows.length === 0 && pairGroups.length === 0 ? (
@@ -151,21 +147,18 @@ export default async function RestrictionsPage({
             <Section
               kind="banned"
               title={m.restrictions.banned}
-              caption={m.restrictions.bannedCaption}
               rows={banned}
               game={game}
             />
             <Section
               kind="limited_1"
               title={m.restrictions.limited1}
-              caption={m.restrictions.limited1Caption}
               rows={limited1}
               game={game}
             />
             <Section
               kind="limited_2"
               title={m.restrictions.limited2}
-              caption={m.restrictions.limited2Caption}
               rows={limited2}
               game={game}
             />
@@ -195,13 +188,11 @@ type Row = {
 async function Section({
   kind,
   title,
-  caption,
   rows,
   game,
 }: {
   kind: Row["status"];
   title: string;
-  caption: string;
   rows: Row[];
   game: string;
 }) {
@@ -222,8 +213,6 @@ async function Section({
           }}
         />
         <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="text-xs text-[var(--color-muted-fg)]">·</span>
-        <span className="text-xs text-[var(--color-muted-fg)]">{caption}</span>
         <span className="ml-auto text-xs text-[var(--color-muted-fg)] tabular-nums">
           {m.restrictions.kinds(rows.length)}
         </span>

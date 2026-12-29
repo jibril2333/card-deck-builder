@@ -115,24 +115,20 @@ export default async function GroupPage({
               <Metric
                 label={m.pool.needTotal}
                 value={needTotal}
-                hint={m.pool.needTotalHint}
               />
               <Metric
                 label={m.pool.separate}
                 value={separateTotal}
-                hint={m.pool.separateHint}
                 muted
               />
               <Metric
                 label={m.pool.saved}
                 value={saved}
-                hint={m.pool.savedHint}
                 accent
               />
               <Metric
                 label={m.pool.missing}
                 value={missingTotal}
-                hint={m.pool.missingHint}
                 danger={missingTotal > 0}
               />
             </div>
@@ -170,14 +166,12 @@ export default async function GroupPage({
 function Metric({
   label,
   value,
-  hint,
   accent,
   muted,
   danger,
 }: {
   label: string;
   value: number;
-  hint?: string;
   accent?: boolean;
   muted?: boolean;
   danger?: boolean;
@@ -201,11 +195,6 @@ function Metric({
         >
           {value}
         </span>
-        {hint ? (
-          <span className="text-[10px] text-[var(--color-muted-fg)] truncate">
-            {hint}
-          </span>
-        ) : null}
       </div>
     </div>
   );

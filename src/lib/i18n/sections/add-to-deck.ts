@@ -4,7 +4,7 @@ import { section } from "../define";
 export default section({
   zh: {
     heading: "添加到卡组",
-    noDecks: "暂无卡组,可在下方新建。",
+    noDecks: "暂无卡组",
     collapse: "收起",
     expandAll: (n: number) => `展开全部 ${n} 个卡组`,
     expandRest: (n: number) => `展开其余 ${n} 个卡组`,
@@ -21,7 +21,7 @@ export default section({
   },
   ja: {
     heading: "デッキに追加",
-    noDecks: "デッキはありません。下で新規作成できます。",
+    noDecks: "デッキはありません",
     collapse: "閉じる",
     expandAll: (n) => `すべての ${n} デッキを表示`,
     expandRest: (n) => `残り ${n} デッキを表示`,
@@ -37,7 +37,7 @@ export default section({
   },
   en: {
     heading: "Add to deck",
-    noDecks: "No decks. Create one below.",
+    noDecks: "No decks",
     collapse: "Show fewer",
     expandAll: (n) => `Show all ${n} decks`,
     expandRest: (n) => `Show ${n} more ${n === 1 ? "deck" : "decks"}`,

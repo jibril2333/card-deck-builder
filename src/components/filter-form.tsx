@@ -535,17 +535,9 @@ function MultiField({
   selected: string[];
   onToggle: (v: string) => void;
 }) {
-  const { m } = useI18n();
   return (
     <div>
-      <FieldLabel>
-        {field.label}
-        {field.maxSelect != null ? (
-          <span className="ml-1 normal-case text-[var(--color-muted-fg)]">
-            {m.filters.maxIntersect(field.maxSelect)}
-          </span>
-        ) : null}
-      </FieldLabel>
+      <FieldLabel>{field.label}</FieldLabel>
       <div className="flex flex-wrap gap-1">
         {field.options.map((o) => {
           const active = selected.includes(o);

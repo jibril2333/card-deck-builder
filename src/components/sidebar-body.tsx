@@ -23,24 +23,24 @@ type NavId =
   | "new"
   | "packs";
 
-/** Order is the sidebar's; the words come from the dictionary. */
-const NAV: { id: NavId; icon: string }[] = [
+/**
+ * Order is the sidebar's: what is used daily, what comes out, what a game is
+ * played by, and settings last. The words come from the dictionary.
+ *
+ * `own` entries are for someone signed in. Everyone signed in has settings
+ * (passkeys, their own data); admins see the card-data panels on the same
+ * page, and that gate is inside the page, not here.
+ */
+const NAV: { id: NavId; icon: string; own?: boolean }[] = [
   { id: "search", icon: "🔍" },
   { id: "decks", icon: "🗂️" },
-  { id: "collection", icon: "📦" },
+  { id: "collection", icon: "📦", own: true },
+  { id: "new", icon: "🆕" },
+  { id: "packs", icon: "📅" },
   { id: "restrictions", icon: "🚫" },
   { id: "memory", icon: "🎚️" },
   { id: "about", icon: "📖" },
-];
-
-// Everyone signed in has settings (passkeys, their own data); admins see the
-// card-data panels on the same page. The gate is inside the page, not here.
-const SETTINGS_NAV = { id: "settings" as const, icon: "⚙️" };
-
-// Last, so that nothing above them moved when they were added.
-const LAST_NAV: typeof NAV = [
-  { id: "new", icon: "🆕" },
-  { id: "packs", icon: "📅" },
+  { id: "settings", icon: "⚙️", own: true },
 ];
 
 function hrefFor(id: NavId, game: string): string {
@@ -94,11 +94,7 @@ export function SidebarBody({
   const active = activeFor(pathname, game);
   const [open, setOpen] = useState(false);
 
-  // Collection is the current user's own — hide it for anon.
-  const base = NAV.filter((n) => loggedIn || n.id !== "collection");
-  const items = loggedIn
-    ? [...base, SETTINGS_NAV, ...LAST_NAV]
-    : [...base, ...LAST_NAV];
+  const items = NAV.filter((n) => loggedIn || !n.own);
 
   /**
    * The nav, in two forms.
@@ -116,14 +112,6 @@ export function SidebarBody({
         !rail && "sideways:grid sideways:grid-cols-2",
       )}
     >
-      <div
-        className={cn(
-          "px-2 pb-1 text-[10px] uppercase tracking-wider text-[var(--color-muted-fg)]",
-          rail ? "hidden lg:block" : "sideways:hidden",
-        )}
-      >
-        {m.nav.menu}
-      </div>
       {items.map((n) => {
         const isActive = n.id === active;
         return (

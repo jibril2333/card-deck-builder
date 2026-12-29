@@ -163,9 +163,6 @@ export function PoolSwap({
         aria-expanded={open}
       >
         <span className="text-sm font-semibold">{m.pool.swapTitle}</span>
-        <span className="text-xs text-[var(--color-muted-fg)]">
-          {m.pool.swapHint}
-        </span>
         <span
           className={`ml-auto text-[var(--color-muted-fg)] transition-transform ${
             open ? "rotate-180" : ""

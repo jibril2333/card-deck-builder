@@ -483,9 +483,6 @@ export function Playtest({
         {levelRows.length ? (
           <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-4">
             <h2 className="font-bold">{msg.playtest.levelTitle}</h2>
-            <p className="mt-1 text-xs text-[var(--color-muted-fg)] leading-snug">
-              {msg.playtest.levelNote}
-            </p>
             {/* A real table, not a stack of cards. The cards were four boxes
                 each cramming ten numbers into 240px at 9px type; as rows the
                 same numbers line up in columns, which is the only way to
