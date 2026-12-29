@@ -218,11 +218,17 @@ test("every pack by release date, and its cards by its code", async ({
   expect(status).toBe(200);
   expectContract("ReleaseList", body);
   expect(body.items).toMatchObject([
-    { code: "BT-01", upcoming: true, card_count: 1 },
+    { code: "BT-01", label: "BT-01", upcoming: true, card_count: 1 },
     { code: "ST-99", upcoming: true, card_count: 0 },
     { code: "ST-98", upcoming: true },
     { code: "ZZ-04", upcoming: false, release_date: "2020-02" },
     { code: "ZZ-03", upcoming: false, card_count: 2 },
+    {
+      code: "test-binder-set",
+      label: "PB",
+      name: "テストバインダーセット",
+      card_count: 1,
+    },
   ]);
 
   const one = await api.get("/cards?pack=ZZ-03&sort=code");

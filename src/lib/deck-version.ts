@@ -163,6 +163,16 @@ export function packName(pack: { name_en: string | null }): string {
   );
 }
 
+/** `BT-28`, and not the page name that a product without a number goes by. */
+export function isPackNumber(code: string): boolean {
+  return /^[A-Z]+-\d+$/.test(code);
+}
+
+/** The number to show. Only Premium Bandai sells packs without one. */
+export function packLabel(code: string): string {
+  return isPackNumber(code) ? code : "PB";
+}
+
 /**
  * A pack's title. There are no Chinese ones, so as elsewhere a Chinese reader
  * gets the English one, and the Japanese one where there is no English one.

@@ -24,7 +24,7 @@ describe("parseSetCards", () => {
       entry("BT18-001_P1", "ブースターパック エレメントサクセサー【BT-18】") +
       entry("EX2-044_P2", "ブースターパック エレメントサクセサー【BT-18】") +
       entry("BT18-TOKEN", "ブースターパック エレメントサクセサー【BT-18】");
-    expect(parseSetCards(html, "BT-18")).toEqual([
+    expect(parseSetCards(html, { code: "BT-18", name: "" })).toEqual([
       "BT18-001",
       "EX2-044",
       "BT18-TOKEN",
@@ -36,7 +36,7 @@ describe("parseSetCards", () => {
       entry("BT24-001", "ブースターパック TIME STRANGER【BT-24】") +
       entry("BT17-087_P3", "ブースターパック TIME STRANGER【BT-24】 BOX購入特典") +
       entry("BT2-004_P5", "アドバンスデッキ【ST-14】特典再録カード");
-    expect(parseSetCards(html, "BT-24")).toEqual(["BT24-001"]);
+    expect(parseSetCards(html, { code: "BT-24", name: "" })).toEqual(["BT24-001"]);
   });
 
   it("reads past a notice after the source", () => {
@@ -44,10 +44,25 @@ describe("parseSetCards", () => {
       "BT9-088",
       "ブースターパック Xレコード【BT-09】<br><a href='#'>※お知らせがあります</a>",
     );
-    expect(parseSetCards(html, "BT-09")).toEqual(["BT9-088"]);
+    expect(parseSetCards(html, { code: "BT-09", name: "" })).toEqual(["BT9-088"]);
+  });
+
+  it("goes by the name of a product without a number", () => {
+    const html =
+      entry("BT6-112_P2", "プレミアムバインダーセット") +
+      entry("BT3-058_P1", "TAMER'S SELECTION BOX 超！テイマーバトル2022（ダークドラモン）") +
+      entry("BT2-033_P1", "TAMER'S EVOLUTION BOX2【PB-06】") +
+      entry("BT1-010_P2", "メモリアルコレクション01");
+    const of = (code: string, name: string) => parseSetCards(html, { code, name });
+    // The cards can leave out the year.
+    expect(of("premium_binderset2023", "プレミアムバインダーセット2023")).toEqual(["BT6-112"]);
+    expect(
+      of("tamer_selection_box2022", "TAMER’S SELECTION BOX 超!テイマーバトル2022 （ダークドラモン）"),
+    ).toEqual(["BT3-058"]);
+    expect(of("25th_memorialcollection", "メモリアルコレクション 25th Anniversary")).toEqual([]);
   });
 
   it("finds nothing on a page of another shape", () => {
-    expect(parseSetCards("<html></html>", "BT-18")).toEqual([]);
+    expect(parseSetCards("<html></html>", { code: "BT-18", name: "" })).toEqual([]);
   });
 });

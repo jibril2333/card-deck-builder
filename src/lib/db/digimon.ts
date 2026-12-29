@@ -17,7 +17,12 @@ import type { CardTranslation } from "./translations-ddl";
 import type { CardRuling } from "./rulings-ddl";
 import type { CardLang } from "../card-lang";
 import { splitSetNames } from "../card-sets";
-import { normalizeSetKey, setKeyOfTitle } from "../deck-version";
+import {
+  isPackNumber,
+  normalizeSetKey,
+  packTitle,
+  setKeyOfTitle,
+} from "../deck-version";
 
 const db = () => getDB("digimon");
 
@@ -1007,6 +1012,7 @@ export function listCardSets(): {
 }
 
 export type Release = {
+  /** Its number, or its page's name where it has none: see `packLabel`. */
   code: string;
   name_ja: string;
   name_en: string | null;
@@ -1046,7 +1052,10 @@ export function listReleases(): Release[] {
   );
   const packs = rows.map((r) => ({
     ...r,
-    name_en: r.name_en ?? titles.get(normalizeSetKey(r.code)) ?? null,
+    name_en:
+      r.name_en ??
+      (isPackNumber(r.code) ? titles.get(normalizeSetKey(r.code)) : null) ??
+      null,
     upcoming: r.upcoming === 1,
   }));
   return [
@@ -1059,9 +1068,19 @@ export function listReleases(): Release[] {
 
 const dayOf = (r: { release_date: string }) => `${r.release_date}-99`.slice(0, 10);
 
+/** The titles of the packs without a number, by what stands in for it. */
+export function unnumberedPacks(lang: string): Record<string, string> {
+  return Object.fromEntries(
+    listReleases()
+      .filter((r) => !isPackNumber(r.code))
+      .map((r) => [r.code, packTitle(r, lang)]),
+  );
+}
+
 /** The product titles in `set_names` that name this pack. */
 export function titlesOfSet(code: string): string[] {
   const key = normalizeSetKey(code);
+  if (key === null) return [];
   return distinctSetNames().filter((title) => setKeyOfTitle(title) === key);
 }
 

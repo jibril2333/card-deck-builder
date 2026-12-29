@@ -15,10 +15,12 @@ import { fetchWithRetry } from "../src/lib/scraper/fetch-retry";
 import {
   codeInCards,
   eventOf,
+  keyOfPage,
   parseEventStart,
   parseReleases,
   type ScrapedRelease,
 } from "../src/lib/scraper/releases";
+import { parseSetCards } from "../src/lib/scraper/set-cards";
 
 const DB_PATH = path.join(
   process.env.CDB_DATA_DIR ?? path.join(process.cwd(), "data.nosync"),
@@ -26,6 +28,7 @@ const DB_PATH = path.join(
 );
 const JA_URL = "https://digimoncard.com/products/";
 const EN_URL = "https://world.digimoncard.com/products/";
+const SEARCH_URL = "https://digimoncard.com/cards/?search=true&free=";
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
@@ -55,8 +58,15 @@ async function page(url: string): Promise<string> {
 
 /** The number or date the product list leaves out, where another page has it. */
 async function complete(r: ScrapedRelease): Promise<ScrapedRelease> {
-  if (r.code === null && r.cards_url) {
-    return { ...r, code: codeInCards(await page(r.cards_url), r.name) };
+  if (r.code === null) {
+    const key = { ...r, code: keyOfPage(r.page_url) };
+    if (!r.cards_url) return key;
+    const cards = await page(r.cards_url);
+    const code = codeInCards(cards, r.name);
+    if (code) return { ...r, code };
+    // One product's button leads to the cards of another.
+    if (parseSetCards(cards, key).length > 0) return key;
+    return { ...key, cards_url: SEARCH_URL + encodeURIComponent(r.name) };
   }
   if (r.release_date === null) {
     const event = eventOf(await page(r.page_url), r.page_url);

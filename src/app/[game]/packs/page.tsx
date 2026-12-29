@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listReleases, type Release } from "@/lib/db/digimon";
-import { packTitle } from "@/lib/deck-version";
+import { packLabel, packTitle } from "@/lib/deck-version";
 import { isGameId } from "@/lib/games";
 import { getLocale, getMessages } from "@/lib/i18n/server";
 import { formatPrice } from "@/lib/price-format";
@@ -128,7 +128,7 @@ async function Pack({
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex justify-between gap-2 font-mono text-xs text-[var(--color-muted-fg)]">
-          <span>{pack.code}</span>
+          <span>{packLabel(pack.code)}</span>
           <time dateTime={pack.release_date}>{pack.release_date}</time>
         </div>
         <h3 className="font-semibold leading-snug">{name}</h3>

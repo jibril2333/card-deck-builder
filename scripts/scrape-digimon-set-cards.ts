@@ -36,12 +36,12 @@ async function main() {
 
   const due = db
     .prepare(
-      `SELECT code, url FROM (
-         SELECT s.code, @list || s.category AS url, r.release_date, s.release_order
+      `SELECT code, name, url FROM (
+         SELECT s.code, s.name_ja AS name, @list || s.category AS url, r.release_date, s.release_order
            FROM card_sets s LEFT JOIN set_releases r ON r.code = s.code
           WHERE s.category <> ''
          UNION ALL
-         SELECT code, cards_url, release_date, 0 FROM set_releases
+         SELECT code, name_ja, cards_url, release_date, 0 FROM set_releases
           WHERE cards_url IS NOT NULL
             AND code NOT IN (SELECT code FROM card_sets WHERE category <> '')
        ) p
@@ -49,7 +49,7 @@ async function main() {
            OR NOT EXISTS (SELECT 1 FROM set_cards c WHERE c.set_code = p.code)
         ORDER BY release_order DESC`,
     )
-    .all({ list: LIST_URL }) as { code: string; url: string }[];
+    .all({ list: LIST_URL }) as { code: string; name: string; url: string }[];
 
   const remove = db.prepare("DELETE FROM set_cards WHERE set_code = ?");
   const insert = db.prepare(
@@ -70,7 +70,7 @@ async function main() {
   };
 
   let failed = 0;
-  for (const [i, { code, url }] of due.entries()) {
+  for (const [i, { code, name, url }] of due.entries()) {
     reportProgress(
       { script: "scrape-digimon-set-cards", done: i, total: due.length, note: code },
       true,
@@ -81,7 +81,7 @@ async function main() {
         headers: { "user-agent": UA },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const cards = parseSetCards(await res.text(), code);
+      const cards = parseSetCards(await res.text(), { code, name });
       if (cards.length === 0) throw new Error("no cards on the page");
       write(code, cards);
     } catch (e) {
@@ -102,12 +102,12 @@ async function main() {
     .all() as { code: string; set_names: string }[];
   for (const { code } of announced) {
     const key = normalizeSetKey(code);
+    // A title names a pack by its number: one without has no cards yet.
+    const named = (title: string) => key !== null && setKeyOfTitle(title) === key;
     write(
       code,
       titled
-        .filter((c) =>
-          splitSetNames(c.set_names).some((t) => setKeyOfTitle(t) === key),
-        )
+        .filter((c) => splitSetNames(c.set_names).some(named))
         .map((c) => c.code),
     );
   }

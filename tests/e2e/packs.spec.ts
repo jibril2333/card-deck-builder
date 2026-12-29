@@ -9,13 +9,14 @@ test("lists the packs by date, and opens their cards", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/digimon\/packs$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /卡包\s*5 个卡包/,
+    /卡包\s*6 个卡包/,
   );
 
   const sections = page.getByRole("main").getByRole("region");
   await expect(sections.getByRole("heading", { level: 2 })).toHaveText([
     "即将发售",
     "2020",
+    "2019",
   ]);
   // Soonest first; only a month comes after the dated ones in it. No price
   // announced and no card known: nothing to open but the product page.
@@ -32,6 +33,10 @@ test("lists the packs by date, and opens their cards", async ({ page }) => {
     /ZZ-032020-01-25テストブースター定价 ¥220收录 2 张官网/,
   ]);
 
+  await expect(sections.nth(2).getByRole("article")).toHaveText([
+    /PB2019-08テストバインダーセット定价 ¥2,500收录 1 张官网/,
+  ]);
+
   await page.getByRole("link", { name: "收录 2 张" }).click();
   await expect(page).toHaveURL(/\/digimon\?pack=ZZ-03$/);
   await expect(page.locator(".card-grid").getByRole("link")).toHaveText([
@@ -40,4 +45,15 @@ test("lists the packs by date, and opens their cards", async ({ page }) => {
   ]);
   await page.getByRole("button", { name: /ZZ-03/ }).click();
   await expect(page).toHaveURL(/\/digimon$/);
+
+  // The one without a number is named in full.
+  await page.goto("/digimon/packs");
+  await page.getByRole("link", { name: "收录 1 张", exact: true }).click();
+  await expect(page).toHaveURL(/\?pack=test-binder-set$/);
+  await expect(page.locator(".card-grid").getByRole("link")).toHaveText([
+    /ZZ3-001/,
+  ]);
+  await expect(
+    page.getByRole("button", { name: /テストバインダーセット/ }),
+  ).toBeVisible();
 });

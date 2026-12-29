@@ -257,6 +257,8 @@ const SEED_SETS: [string, string, number][] = [
 const SEED_RELEASES: [string, string, string | null, string, number | null][] = [
   ["ZZ-03", "テストブースター", null, "2020-01-25", 220],
   ["ZZ-04", "テストパック", null, "2020-02", 220],
+  // Without a number, known by its product page's name.
+  ["test-binder-set", "テストバインダーセット", null, "2019-08", 2500],
   ["ST-98", "スタートデッキ テスト", null, "2099-03", null],
   ["ST-99", "アドバンスデッキ テスト", null, "2099-03-06", 3600],
   ["BT-01", "ブースターパック NEW EVOLUTION", "BOOSTER NEW EVOLUTION", "2099-01-23", 240],
@@ -268,6 +270,7 @@ const SEED_SET_CARDS: [string, string][] = [
   ["ZZ-03", "BT1-009"],
   ["ZZ-03", "ZZ3-001"],
   ["ZZ-03", "ZZ3-999"],
+  ["test-binder-set", "ZZ3-001"],
 ];
 
 /** One trigger with two partners, mirroring the real Chaosmon: Valdur Arm row. */

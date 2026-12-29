@@ -5,6 +5,7 @@ import {
   cardsNewerThan,
   deckVersionOf,
   normalizeSetKey,
+  packLabel,
   setKeyOfTitle,
   setKeysForCard,
 } from "@/lib/deck-version";
@@ -163,5 +164,13 @@ describe("cardsNewerThan", () => {
     // light up every card in the deck.
     expect(cardsNewerThan(null, cards, order)).toEqual([]);
     expect(cardsNewerThan("BT-99", cards, order)).toEqual([]);
+  });
+});
+
+describe("packLabel", () => {
+  it("shows the number, or the shop of a pack without one", () => {
+    expect(packLabel("BT-28")).toBe("BT-28");
+    expect(packLabel("d-storage-set")).toBe("PB");
+    expect(packLabel("25th_memorialcollection")).toBe("PB");
   });
 });

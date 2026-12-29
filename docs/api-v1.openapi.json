@@ -10592,6 +10592,10 @@
           "code": {
             "type": "string"
           },
+          "label": {
+            "type": "string",
+            "description": "显示用的编号,如 PB-26;没有编号的 Premium Bandai 商品为 PB。"
+          },
           "name": {
             "type": "string"
           },
@@ -10633,6 +10637,7 @@
         },
         "required": [
           "code",
+          "label",
           "name",
           "release_date",
           "price_yen",
@@ -10664,6 +10669,10 @@
           "code": {
             "type": "string",
             "description": "作为 GET /cards 的 pack 参数,可列出该卡包的卡。"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示用的编号,如 PB-26;没有编号的 Premium Bandai 商品为 PB。"
           },
           "name": {
             "type": "string"
@@ -10703,6 +10712,7 @@
         },
         "required": [
           "code",
+          "label",
           "name",
           "release_date",
           "price_yen",

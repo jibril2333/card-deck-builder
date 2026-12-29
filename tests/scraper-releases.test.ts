@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   codeInCards,
   eventOf,
+  keyOfPage,
   parseEventStart,
   parseReleaseDate,
   parseReleases,
@@ -95,9 +96,12 @@ describe("parseReleases", () => {
     const html = [
       product("premium", "goods/nexus-of-digimon/", "デジモンカードゲーム TAMER’S CARD SET", "2026年11月より 順次発送予定", "24,200円（税込）", "/cards/?free=x"),
       product("premium", "goods/sleeve_digimon25th.php", "デジモンカードゲーム スリーブセット", "2022年11月発送予定"),
+      product("premium", "goods/next.php", "デジモンカードゲーム NEXT SET", "2027年5月", "3,000円（税込）", ""),
+      product("goods", "goods/world-tamers-box-01.php", "デジモンカードゲーム WORLD TAMER'S BOX", "2025年4月", "3,000円（税込）", "/cards/?free=y"),
     ].join("");
     expect(parseReleases(html, PAGE)).toMatchObject([
       { code: null, name: "TAMER’S CARD SET", release_date: "2026-11" },
+      { code: null, name: "NEXT SET", cards_url: null },
     ]);
   });
 
@@ -145,6 +149,13 @@ describe("codeInCards", () => {
     const html = from("TAMER'S EVOLUTION BOX2【PB-06】");
     expect(codeInCards(html, "メモリアルコレクション 25th Anniversary")).toBeNull();
     expect(codeInCards(from("メモリアルレジェンドコレクション"), "メモリアルレジェンドコレクション")).toBeNull();
+  });
+});
+
+describe("keyOfPage", () => {
+  it("is the name of the product's page", () => {
+    expect(keyOfPage(`${PAGE}goods/d-storage-set.php`)).toBe("d-storage-set");
+    expect(keyOfPage(`${PAGE}goods/nexus-of-digimon/`)).toBe("nexus-of-digimon");
   });
 });
 

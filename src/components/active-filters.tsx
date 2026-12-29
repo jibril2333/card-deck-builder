@@ -18,7 +18,14 @@ export type ChipSpec =
    *  term, each removable on its own. Shown as one chip, "Imperialdramon
    *  Dragon" reads as a phrase, which is not how it is matched. */
   | { kind: "terms"; key: string; label: string }
-  | { kind: "list"; key: string; label: string; colorChips?: boolean }
+  | {
+      kind: "list";
+      key: string;
+      label: string;
+      colorChips?: boolean;
+      /** For the values that are not what to show. */
+      labelMap?: Record<string, string>;
+    }
   | { kind: "range"; minKey: string; maxKey: string; label: string }
   | { kind: "bool"; key: string; label: string }
   | { kind: "sort"; key: string; labelMap: Record<string, string> };
@@ -122,7 +129,8 @@ export function ActiveFilters({
                   style={colorSwatch(value)}
                 />
               ) : null}
-              <span className="opacity-70">{spec.label}:</span> {value}
+              <span className="opacity-70">{spec.label}:</span>{" "}
+              {spec.labelMap?.[value] ?? value}
             </>
           ),
           onRemove: () => removeListValue(spec.key, value),

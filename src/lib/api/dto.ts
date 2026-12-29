@@ -32,7 +32,7 @@ import {
 } from "@/lib/cards/digimon-fields";
 import type { DigimonCard } from "@/lib/db/digimon";
 import { deckRevision } from "@/lib/deck-revision";
-import { buildSetOrder, deckVersionOf, packTitle } from "@/lib/deck-version";
+import { buildSetOrder, deckVersionOf, packLabel, packTitle } from "@/lib/deck-version";
 import * as digimon from "@/lib/db/digimon";
 import { MESSAGES } from "@/lib/i18n/messages";
 import { parseImportReport } from "@/lib/import-report";
@@ -534,6 +534,7 @@ export function deckDetail(
 export function releaseDto(r: digimon.Release, lang: CardLang) {
   return {
     code: r.code,
+    label: packLabel(r.code),
     name: packTitle(r, lang),
     release_date: r.release_date,
     price_yen: r.price,

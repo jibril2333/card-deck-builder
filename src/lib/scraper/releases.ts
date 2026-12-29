@@ -9,7 +9,7 @@
  */
 
 export type ScrapedRelease = {
-  /** As printed: 'BT-28'. Null where the page leaves it out. */
+  /** As printed: 'BT-28'. Null where the page has none. */
   code: string | null;
   /** Without the game's name and the code: 'ブースターパック ABYSS OF X'. */
   name: string;
@@ -47,8 +47,8 @@ export function parseReleaseDate(raw: string): string | null {
  * Every pack on the page, in its order. `pageUrl` resolves the links in it.
  *
  * What Premium Bandai sells is numbered too (PB-26), playmats and sleeves
- * included. Only the boxes with cards in them have a card list button. One of
- * those can be missing its number, which `codeInCards` finds.
+ * included. Only the boxes with cards in them have a card list button. Some of
+ * those come without a number: see `codeInCards` and `keyOfPage`.
  */
 export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
   const out: ScrapedRelease[] = [];
@@ -63,7 +63,7 @@ export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
     const code = printed?.[1].replace("‐", "-") ?? null;
     const button = body.match(/<a class="btn_smallest[^"]*"(?: href="([^"]*)")?/);
     const isPremium = /\bjs-premium\b/.test(attributes);
-    if (code === null ? !(isPremium && button?.[1]) : isPremium && !button) continue;
+    if (isPremium ? !button : code === null) continue;
     if (code !== null && seen.has(code)) continue;
     if (code !== null) seen.add(code);
 
@@ -95,7 +95,19 @@ export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
 
 /** How a product is written differs in spaces and quotes from page to page. */
 const plain = (name: string) =>
-  name.normalize("NFKC").replace(/[\s'’‘]/g, "").toLowerCase();
+  text(name).normalize("NFKC").replace(/[\s'’‘]/g, "").toLowerCase();
+
+/** Whether a card from `source` is from the product `name`, year or no year. */
+export function isFrom(source: string, name: string): boolean {
+  const from = plain(source);
+  return from === plain(name) || from === plain(name).replace(/20\d\d$/, "");
+}
+
+/** What stands in for the number of a product without one: its page's name. */
+export function keyOfPage(pageUrl: string): string {
+  const parts = new URL(pageUrl).pathname.split("/").filter(Boolean);
+  return parts[parts.length - 1].replace(/\.\w+$/, "");
+}
 
 /**
  * The code of the product called `name`, from its card list: each card says

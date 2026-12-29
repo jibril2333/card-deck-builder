@@ -142,6 +142,7 @@ export default async function CardsPage({
     { value: "-dp", label: "DP ↓" },
   ];
 
+  const packs = pickList(sp, "pack");
   const chipSpecs: ChipSpec[] = [
     { kind: "terms", key: "q", label: m.filters.keyword },
     { kind: "list", key: "color", label: m.filters.color, colorChips: true },
@@ -162,7 +163,12 @@ export default async function CardsPage({
     { kind: "list", key: "stage", label: "Stage" },
     { kind: "list", key: "attribute", label: m.filters.attribute },
     { kind: "list", key: "set", label: m.filters.cardSet },
-    { kind: "list", key: "pack", label: m.filters.cardSet },
+    {
+      kind: "list",
+      key: "pack",
+      label: m.filters.cardSet,
+      labelMap: packs.length > 0 ? digimon.unnumberedPacks(cardLang) : undefined,
+    },
     {
       kind: "sort",
       key: "sort",
@@ -190,7 +196,7 @@ export default async function CardsPage({
     stages: pickList(sp, "stage"),
     attributes: pickList(sp, "attribute"),
     sets: pickList(sp, "set"),
-    packs: pickList(sp, "pack"),
+    packs,
     level_min: pickNum(sp, "level_min"),
     level_max: pickNum(sp, "level_max"),
     play_cost_min: pickNum(sp, "play_cost_min"),
