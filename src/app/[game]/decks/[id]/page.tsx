@@ -281,8 +281,10 @@ export default async function DeckEditPage({
                     />
                   ) : null}
 
+                  {/* Only where 卡组分布, which has the same counts, is not
+                      beside the cards but below them. */}
                   {colorBreakdown.length ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 lg:hidden">
                       {colorBreakdown.map((b) => (
                         <span
                           key={b.label}

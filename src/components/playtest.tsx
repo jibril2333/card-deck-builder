@@ -333,31 +333,6 @@ export function Playtest({
         <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-4">
           <h2 className="font-bold">{msg.playtest.oddsTitle}</h2>
 
-          {/* Fixed shape in every state — same two lines, same height, zeroes
-              when nothing is ticked. Neither hiding the panel nor swapping in
-              a one-line hint works: both change how tall it is, so ticking
-              the first row shoves the table down and the row you were aiming
-              at slides out from under the cursor. `pAtLeastOne` returns 0 for
-              k=0, so the zeroes need no special case. */}
-          <div className="mt-3 rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/5 p-3">
-            <div className="text-sm font-medium">
-              {msg.playtest.pickedLine(picked.size, pickedQty)}
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1.5 text-sm">
-              <span>
-                {msg.playtest.opening} <b>{fmt(pAtLeastOne(N, pickedQty, HAND))}</b>
-              </span>
-              {[1, 2, 3, 4, 5].map((t) => (
-                <span key={t}>
-                  T{t} <b>{fmt(pAtLeastOne(N, pickedQty, seenAt(t)))}</b>
-                </span>
-              ))}
-              <span className="text-[var(--color-muted-fg)]">
-                {msg.playtest.expectedOpening(expectedCount(N, pickedQty, HAND).toFixed(2))}
-              </span>
-            </div>
-          </div>
-
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
@@ -477,6 +452,33 @@ export function Playtest({
               </tbody>
             </table>
           </div>
+
+          {/* Under the table and stuck to the bottom of the screen, not above
+              it: there, ticking the first row would push the table down and
+              the row being aimed at out from under the cursor. */}
+          {picked.size ? (
+            <div
+              role="status"
+              className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-3 rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-bg)] shadow-lg p-3"
+            >
+              <div className="text-sm font-medium">
+                {msg.playtest.pickedLine(picked.size, pickedQty)}
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1.5 text-sm">
+                <span>
+                  {msg.playtest.opening} <b>{fmt(pAtLeastOne(N, pickedQty, HAND))}</b>
+                </span>
+                {[1, 2, 3, 4, 5].map((t) => (
+                  <span key={t}>
+                    T{t} <b>{fmt(pAtLeastOne(N, pickedQty, seenAt(t)))}</b>
+                  </span>
+                ))}
+                <span className="text-[var(--color-muted-fg)]">
+                  {msg.playtest.expectedOpening(expectedCount(N, pickedQty, HAND).toFixed(2))}
+                </span>
+              </div>
+            </div>
+          ) : null}
         </section>
 
         {/* ── per-level draw odds ── */}

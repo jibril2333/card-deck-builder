@@ -68,4 +68,14 @@ test("playtest lists cards in the same order as the deck", async ({ page }) => {
   const expected = deck.filter((code) => playtest.includes(code));
   expect(playtest).toEqual(expected);
   expect(playtest.length).toBeGreaterThan(1);
+
+  // The odds of what is ticked appear with the first tick, without moving the
+  // row that was ticked.
+  const odds = page.getByRole("status").filter({ hasText: "已选" });
+  const row = page.locator("tbody tr").filter({ hasText: playtest[0] });
+  await expect(odds).toHaveCount(0);
+  const before = await row.boundingBox();
+  await row.click();
+  await expect(odds).toBeInViewport();
+  expect(await row.boundingBox()).toEqual(before);
 });

@@ -979,6 +979,8 @@ body::before {
    the `.card-grid` note above; a plain media query can't be got wrong. */
 .playtest-cols {
   display: grid;
+  /* Not the width of the table, which on a phone is wider than the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
