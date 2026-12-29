@@ -330,7 +330,7 @@ export function Playtest({
           band the reader has to scroll past to reach the table. */}
       <div className="playtest-cols">
         {/* ── probability table ── */}
-        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+        <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 sm:p-4">
           <h2 className="font-bold">{msg.playtest.oddsTitle}</h2>
 
           <div className="mt-3 overflow-x-auto">
@@ -343,11 +343,11 @@ export function Playtest({
                       a floor of their own (sm:min-w-[5.5rem]) so they read as a
                       block instead of a thin strip pushed to the far right —
                       absorbing ALL of it was the other half of the problem. */}
-                  <th className="py-1.5 pr-3 w-full">{msg.playtest.colCardName}</th>
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 w-full">{msg.playtest.colCardName}</th>
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">
                     {msg.playtest.colCount}
                   </th>
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">
                     {msg.playtest.opening}
                   </th>
                   {/* The middle turns only appear once there's room for them.
@@ -360,11 +360,11 @@ export function Playtest({
                       another 240 the level rail, so `xl` (1280) fires when this
                       table has only ~780px and the columns crush. 1400 is where
                       it actually has room. */}
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem] hidden min-[1400px]:table-cell">T1</th>
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem] hidden min-[1400px]:table-cell">T2</th>
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">T3</th>
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem] hidden min-[1400px]:table-cell">T4</th>
-                  <th className="py-1.5 pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">T5</th>
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem] hidden min-[1400px]:table-cell">T1</th>
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem] hidden min-[1400px]:table-cell">T2</th>
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">T3</th>
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem] hidden min-[1400px]:table-cell">T4</th>
+                  <th className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right whitespace-nowrap sm:min-w-[5.5rem]">T5</th>
                 </tr>
               </thead>
               <tbody>
@@ -389,7 +389,7 @@ export function Playtest({
                         className="accent-[var(--color-accent)] pointer-events-none"
                       />
                     </td>
-                    <td className="py-1.5 pr-3">
+                    <td className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3">
                       <div className="flex items-center gap-2 min-w-0">
                         {/* Same art as the hand simulator above — a row of set
                             codes is not how anyone recognises a card.
@@ -418,7 +418,7 @@ export function Playtest({
                         ) : (
                           <span className="w-8 shrink-0 aspect-[5/7] rounded bg-[var(--color-muted)]" />
                         )}
-                        <span className="min-w-0">
+                        <span className="min-w-0 max-sm:wrap-anywhere">
                           <span className="font-medium">{r.card.name}</span>
                           {r.card.level != null ? (
                             <span className="ml-1.5 text-[10px] px-1 rounded bg-[var(--color-muted)] text-[var(--color-muted-fg)]">
@@ -431,16 +431,16 @@ export function Playtest({
                         </span>
                       </div>
                     </td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">
+                    <td className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right tabular-nums">
                       {r.qty}
                     </td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">
+                    <td className="py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right tabular-nums">
                       {fmt(pAtLeastOne(N, r.qty, HAND))}
                     </td>
                     {[1, 2, 3, 4, 5].map((t) => (
                       <td
                         key={t}
-                        className={`py-1.5 pr-3 text-right tabular-nums${
+                        className={`py-1.5 pr-2 max-sm:last:pr-0 sm:pr-3 text-right tabular-nums${
                           t === 3 || t === 5 ? "" : " hidden min-[1400px]:table-cell"
                         }`}
                       >
@@ -483,7 +483,7 @@ export function Playtest({
 
         {/* ── per-level draw odds ── */}
         {levelRows.length ? (
-          <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+          <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3 sm:p-4">
             <h2 className="font-bold">{msg.playtest.levelTitle}</h2>
             {/* A real table, not a stack of cards. The cards were four boxes
                 each cramming ten numbers into 240px at 9px type; as rows the
@@ -501,16 +501,16 @@ export function Playtest({
                     <th className="py-1 pr-2 text-left font-normal" rowSpan={2}>
                       {msg.playtest.colLevel}
                     </th>
-                    <th className="py-1 px-1 text-right font-normal" rowSpan={2}>
+                    <th className="py-1 px-0.5 sm:px-1 text-right font-normal" rowSpan={2}>
                       {msg.playtest.colCount}
                     </th>
-                    <th className="py-1 px-1 text-right font-normal" rowSpan={2}>
+                    <th className="py-1 px-0.5 sm:px-1 text-right font-normal" rowSpan={2}>
                       {msg.playtest.opening}
                       <br />
                       {msg.playtest.expected}
                     </th>
                     <th
-                      className="py-1 pl-3 text-center font-normal border-l border-[var(--color-border)]"
+                      className="py-1 pl-1.5 sm:pl-3 text-center font-normal border-l border-[var(--color-border)]"
                       colSpan={DRAW_STEPS.length}
                     >
                       {msg.playtest.missHeader}
@@ -520,8 +520,8 @@ export function Playtest({
                     {DRAW_STEPS.map((t) => (
                       <th
                         key={t}
-                        className={`py-1 px-1 text-right font-normal${
-                          t === 0 ? " pl-3 border-l border-[var(--color-border)]" : ""
+                        className={`py-1 px-0.5 sm:px-1 text-right font-normal${
+                          t === 0 ? " pl-1.5 sm:pl-3 border-l border-[var(--color-border)]" : ""
                         }${STEP_HIDDEN(t)}`}
                       >
                         +{t}
@@ -538,10 +538,10 @@ export function Playtest({
                       <td className="py-1.5 pr-2 font-medium whitespace-nowrap">
                         Lv.{level}
                       </td>
-                      <td className="py-1.5 px-1 text-right tabular-nums">
+                      <td className="py-1.5 px-0.5 sm:px-1 text-right tabular-nums">
                         {qty}
                       </td>
-                      <td className="py-1.5 px-1 text-right tabular-nums font-medium">
+                      <td className="py-1.5 px-0.5 sm:px-1 text-right tabular-nums font-medium">
                         {expectedCount(N, qty, HAND).toFixed(2)}
                       </td>
                       {/* The complement of the ≥1 figure this panel used to
@@ -550,9 +550,9 @@ export function Playtest({
                       {DRAW_STEPS.map((t) => (
                         <td
                           key={t}
-                          className={`py-1.5 px-1 text-right tabular-nums${
+                          className={`py-1.5 px-0.5 sm:px-1 text-right tabular-nums${
                             t === 0
-                              ? " pl-3 border-l border-[var(--color-border)]"
+                              ? " pl-1.5 sm:pl-3 border-l border-[var(--color-border)]"
                               : ""
                           }${STEP_HIDDEN(t)}`}
                         >
