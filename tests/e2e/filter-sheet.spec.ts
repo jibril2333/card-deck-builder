@@ -50,6 +50,34 @@ test("opens over the results and says how many filters are on", async ({
 });
 
 /**
+ * It leaves the way it came. A closed sheet is hidden, and hiding it at once
+ * takes it off the screen before it has moved.
+ */
+test("slides out when it closes", async ({ page }) => {
+  await page.goto("/digimon");
+  const sheet = page.locator(".filter-sheet");
+  await fab(page).click();
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+
+  const seen = await page.evaluate(async () => {
+    const el = document.querySelector<HTMLElement>(".filter-sheet")!;
+    const rest = el.getBoundingClientRect().top;
+    document.querySelector<HTMLElement>(".filter-backdrop")!.click();
+    const moved: number[] = [];
+    for (let frame = 0; frame < 120; frame++) {
+      await new Promise(requestAnimationFrame);
+      if (getComputedStyle(el).visibility === "hidden") break;
+      moved.push(el.getBoundingClientRect().top - rest);
+    }
+    return { most: Math.max(0, ...moved), height: el.offsetHeight };
+  });
+  expect(seen.most).toBeGreaterThan(seen.height / 2);
+
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".filter-backdrop")).toHaveCount(0);
+});
+
+/**
  * Dragging the sheet back down closes it. The backdrop is a long reach when
  * the sheet is three quarters of the screen, and every other sheet on a phone
  * takes this gesture.

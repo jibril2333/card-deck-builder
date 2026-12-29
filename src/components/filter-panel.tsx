@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n/client";
 
 /**
@@ -49,7 +49,30 @@ export function FilterPanel({
 }) {
   const { m } = useI18n();
   const [open, setOpen] = useState(false);
+  /** Closed, and still on its way off the screen. */
+  const [leaving, setLeaving] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback(() => {
+    const el = sheetRef.current;
+    setLeaving(el !== null && sheetEdge(el) !== null);
+    setOpen(false);
+  }, []);
+
+  // A closed sheet is hidden, which takes effect at once; `leaving` keeps it in
+  // sight for as long as it moves. Asked of the element rather than timed: a
+  // sheet dragged all the way out has nothing left to move.
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (open || !leaving || !el) return;
+    let current = true;
+    Promise.allSettled(el.getAnimations().map((a) => a.finished)).then(() => {
+      if (current) setLeaving(false);
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, leaving]);
 
   // Escape closes it, and the page behind stops scrolling while it is up —
   // otherwise a flick meant for the sheet's own list carries the results away
@@ -63,7 +86,7 @@ export function FilterPanel({
   useEffect(() => {
     const el = sheetRef.current;
     if (!open || !el) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("keydown", onKey);
     if (!sheetEdge(el)) {
       return () => document.removeEventListener("keydown", onKey);
@@ -84,7 +107,7 @@ export function FilterPanel({
       window.removeEventListener("resize", onResize);
       document.body.style.overflow = previous;
     };
-  }, [open]);
+  }, [open, close]);
 
   // Flick it back the way it came to dismiss it, which is how every other
   // sheet on a phone behaves — reaching back up to the backdrop is a stretch
@@ -154,7 +177,7 @@ export function FilterPanel({
         // Hand it to the CSS mid-flight: `data-open` comes off on the next
         // render and carries it the rest of the way out.
         el.style.transform = slide("100%");
-        setOpen(false);
+        close();
       } else {
         el.style.transform = "";
       }
@@ -174,7 +197,7 @@ export function FilterPanel({
       // column it turns into when the phone unfolds would stay pushed away.
       el.style.transform = "";
     };
-  }, [open]);
+  }, [open, close]);
 
   return (
     <>
@@ -204,7 +227,7 @@ export function FilterPanel({
         {bar}
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => (open ? close() : setOpen(true))}
           aria-label={m.filters.filter}
           aria-expanded={open}
           className={`shrink-0 h-9 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] text-sm flex items-center gap-1.5 cursor-pointer ${
@@ -237,10 +260,12 @@ export function FilterPanel({
         ) : null}
       </button>
 
-      {open ? (
+      {open || leaving ? (
         <div
-          onClick={() => setOpen(false)}
-          className="filter-backdrop hidden touch:block fixed inset-0 z-40 bg-black/40"
+          onClick={close}
+          className={`filter-backdrop hidden touch:block fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 starting:opacity-0 ${
+            open ? "" : "opacity-0 pointer-events-none"
+          }`}
         />
       ) : null}
 
@@ -251,6 +276,7 @@ export function FilterPanel({
         ref={sheetRef}
         className="filter-sheet"
         data-open={open ? "" : undefined}
+        data-leaving={leaving ? "" : undefined}
       >
         {/* The grab handle: it says the sheet came up from the bottom, and now
             it says the truth — drag it back down and it goes. The panel from

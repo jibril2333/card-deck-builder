@@ -316,7 +316,10 @@ body::before {
  * get the sheet.
  *
  * Closed, the sheet is `visibility: hidden` rather than merely translated off
- * the bottom: an off-screen panel still takes tab stops. */
+ * the bottom: an off-screen panel still takes tab stops. It is hidden once it
+ * has slid out (`data-leaving`, filter-panel.tsx), not by a transition on
+ * `visibility`: that would also run when the column turns into a closed sheet,
+ * and flash it across the page as a phone is folded. */
 /* A mouse, but no room for the column: collapse in place. Open/closed is the
    same `data-open` the sheet uses, so there is one piece of state. */
 @media (pointer: fine) and (max-width: 63.99rem) {
@@ -355,6 +358,9 @@ body::before {
   }
   .filter-sheet[data-open] {
     transform: translateY(0);
+    visibility: visible;
+  }
+  .filter-sheet[data-leaving] {
     visibility: visible;
   }
 }
