@@ -49,17 +49,31 @@ describe("parseSetCards", () => {
 
   it("goes by the name of a product without a number", () => {
     const html =
-      entry("BT6-112_P2", "プレミアムバインダーセット") +
+      entry("BT2-021_P1", "DC-1グランプリセット") +
+      entry("EX2-071_P2", "DC-1グランプリセット2023") +
       entry("BT3-058_P1", "TAMER'S SELECTION BOX 超！テイマーバトル2022（ダークドラモン）") +
-      entry("BT2-033_P1", "TAMER'S EVOLUTION BOX2【PB-06】") +
-      entry("BT1-010_P2", "メモリアルコレクション01");
+      entry("BT2-033_P1", "TAMER'S EVOLUTION BOX2【PB-06】");
     const of = (code: string, name: string) => parseSetCards(html, { code, name });
-    // The cards can leave out the year.
-    expect(of("premium_binderset2023", "プレミアムバインダーセット2023")).toEqual(["BT6-112"]);
+    expect(of("dc-1_gp-set", "DC-1グランプリセット")).toEqual(["BT2-021"]);
+    expect(of("dc-1_gp-set_2023", "DC-1グランプリセット2023")).toEqual(["EX2-071"]);
     expect(
       of("tamer_selection_box2022", "TAMER’S SELECTION BOX 超!テイマーバトル2022 （ダークドラモン）"),
     ).toEqual(["BT3-058"]);
     expect(of("25th_memorialcollection", "メモリアルコレクション 25th Anniversary")).toEqual([]);
+  });
+
+  it("takes a page of one product that the cards call something else", () => {
+    const of = (html: string, name: string) => parseSetCards(html, { code: "key", name });
+    const renamed =
+      entry("ST7-11_P1", "DC-1グランプリ2022セット") + entry("P-041_P1", "DC-1グランプリ2022セット");
+    expect(of(renamed, "DC-1グランプリセット2022")).toEqual(["ST7-11", "P-041"]);
+    // Not when others are on it, nor when it is all from one with a number.
+    expect(
+      of(renamed + entry("EX2-071_P2", "DC-1グランプリセット2023"), "DC-1グランプリセット2022"),
+    ).toEqual([]);
+    expect(
+      of(entry("BT2-033_P1", "TAMER'S EVOLUTION BOX2【PB-06】"), "メモリアルコレクション 25th Anniversary"),
+    ).toEqual([]);
   });
 
   it("finds nothing on a page of another shape", () => {

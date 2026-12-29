@@ -168,9 +168,10 @@ export function isPackNumber(code: string): boolean {
   return /^[A-Z]+-\d+$/.test(code);
 }
 
-/** The number to show. Only Premium Bandai sells packs without one. */
-export function packLabel(code: string): string {
-  return isPackNumber(code) ? code : "PB";
+/** The number to show: of a pack without one, at most who sells it. */
+export function packLabel(pack: { code: string; premium: boolean }): string {
+  if (isPackNumber(pack.code)) return pack.code;
+  return pack.premium ? "PB" : "";
 }
 
 /**

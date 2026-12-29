@@ -128,7 +128,7 @@ async function Pack({
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex justify-between gap-2 font-mono text-xs text-[var(--color-muted-fg)]">
-          <span>{packLabel(pack.code)}</span>
+          <span>{packLabel(pack)}</span>
           <time dateTime={pack.release_date}>{pack.release_date}</time>
         </div>
         <h3 className="font-semibold leading-snug">{name}</h3>

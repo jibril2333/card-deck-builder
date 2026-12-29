@@ -1388,6 +1388,18 @@ const MIGRATIONS: Migration[] = [
       db.exec("ALTER TABLE set_releases ADD COLUMN cards_url TEXT");
     },
   },
+  {
+    id: 48,
+    name: "set_releases.premium — whether Premium Bandai sells it",
+    up: (db) => {
+      // The number says so where there is one (PB-26). Filled in by the next
+      // refresh.
+      if (hasColumn(db, "set_releases", "premium")) return;
+      db.exec(
+        "ALTER TABLE set_releases ADD COLUMN premium INTEGER NOT NULL DEFAULT 0",
+      );
+    },
+  },
 ];
 
 export const TARGET_SCHEMA_VERSION = MIGRATIONS.reduce(

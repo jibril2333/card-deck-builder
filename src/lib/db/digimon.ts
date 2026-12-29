@@ -1014,6 +1014,8 @@ export function listCardSets(): {
 export type Release = {
   /** Its number, or its page's name where it has none: see `packLabel`. */
   code: string;
+  /** Sold by Premium Bandai. */
+  premium: boolean;
   name_ja: string;
   name_en: string | null;
   /** 'YYYY-MM-DD', or 'YYYY-MM' when no day was announced. */
@@ -1045,7 +1047,10 @@ export function listReleases(): Release[] {
          FROM set_releases r
         ORDER BY substr(r.release_date || '-99', 1, 10), length(r.code), r.code`,
     )
-    .all() as (Omit<Release, "upcoming"> & { upcoming: 0 | 1 })[];
+    .all() as (Omit<Release, "premium" | "upcoming"> & {
+    premium: 0 | 1;
+    upcoming: 0 | 1;
+  })[];
   // The English product page leaves out most packs of 2020 to 2024.
   const titles = new Map(
     listCardSets().map((s) => [normalizeSetKey(s.code), s.name_en]),
@@ -1056,6 +1061,7 @@ export function listReleases(): Release[] {
       r.name_en ??
       (isPackNumber(r.code) ? titles.get(normalizeSetKey(r.code)) : null) ??
       null,
+    premium: r.premium === 1,
     upcoming: r.upcoming === 1,
   }));
   return [

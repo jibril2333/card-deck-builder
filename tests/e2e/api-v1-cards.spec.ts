@@ -229,6 +229,7 @@ test("every pack by release date, and its cards by its code", async ({
       name: "テストバインダーセット",
       card_count: 1,
     },
+    { code: "test-gp-set", label: "", card_count: 2 },
   ]);
 
   const one = await api.get("/cards?pack=ZZ-03&sort=code");

@@ -11,6 +11,8 @@
 export type ScrapedRelease = {
   /** As printed: 'BT-28'. Null where the page has none. */
   code: string | null;
+  /** Sold by Premium Bandai. */
+  premium: boolean;
   /** Without the game's name and the code: 'ブースターパック ABYSS OF X'. */
   name: string;
   /** 'YYYY-MM-DD', or 'YYYY-MM' when only the month is announced. */
@@ -44,11 +46,12 @@ export function parseReleaseDate(raw: string): string | null {
 }
 
 /**
- * Every pack on the page, in its order. `pageUrl` resolves the links in it.
+ * Every product with cards in it, in the page's order. `pageUrl` resolves the
+ * links in it.
  *
- * What Premium Bandai sells is numbered too (PB-26), playmats and sleeves
- * included. Only the boxes with cards in them have a card list button. Some of
- * those come without a number: see `codeInCards` and `keyOfPage`.
+ * A number does not tell one: a set sold at an event has none, and Premium
+ * Bandai numbers its playmats too (PB-03). There the card list button does. See
+ * `codeInCards` and `keyOfPage` for the ones without a number.
  */
 export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
   const out: ScrapedRelease[] = [];
@@ -62,8 +65,8 @@ export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
     const printed = title.match(/[【[]([A-Z]+[-‐]\d+)[】\]]/);
     const code = printed?.[1].replace("‐", "-") ?? null;
     const button = body.match(/<a class="btn_smallest[^"]*"(?: href="([^"]*)")?/);
-    const isPremium = /\bjs-premium\b/.test(attributes);
-    if (isPremium ? !button : code === null) continue;
+    const premium = /\bjs-premium\b/.test(attributes);
+    if (!button && (premium || code === null)) continue;
     if (code !== null && seen.has(code)) continue;
     if (code !== null) seen.add(code);
 
@@ -77,6 +80,7 @@ export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
     const image = body.match(/<img [^>]*src="([^"]+)"/)?.[1];
     out.push({
       code,
+      premium,
       name: title
         .replace(printed?.[0] ?? "", "")
         .replace(/^(デジモンカードゲーム|DIGIMON CARD GAME)/i, "")
@@ -97,10 +101,9 @@ export function parseReleases(html: string, pageUrl: string): ScrapedRelease[] {
 const plain = (name: string) =>
   text(name).normalize("NFKC").replace(/[\s'’‘]/g, "").toLowerCase();
 
-/** Whether a card from `source` is from the product `name`, year or no year. */
+/** Whether a card from `source` is from the product `name`. */
 export function isFrom(source: string, name: string): boolean {
-  const from = plain(source);
-  return from === plain(name) || from === plain(name).replace(/20\d\d$/, "");
+  return plain(source) === plain(name);
 }
 
 /** What stands in for the number of a product without one: its page's name. */
@@ -122,18 +125,21 @@ export function codeInCards(html: string, name: string): string | null {
 }
 
 /**
- * The event a product page links to. A limited pack is sold at one first and
- * by Premium Bandai after, and then has no date of its own.
+ * The event a product page links to, on this site or the one of BANDAI CARD
+ * GAMES Fest. What is sold at one first has no date of its own.
  */
 export function eventOf(html: string, pageUrl: string): string | null {
   const page = html.match(/<main[\s\S]*<\/main>/)?.[0] ?? "";
-  const href = page.match(/<a [^>]*href="([^"]*\/event\/\d{4}\/[^"]*)"/)?.[1];
+  const href = page.match(
+    /<a [^>]*href="([^"]*\/event\/\d{4}\/[^"]*|https:\/\/www\.bandaicardgames-fest\.com\/[^"]*)"/,
+  )?.[1];
   return href ? new URL(href, pageUrl).href : null;
 }
 
-/** The day an event begins. */
+/** The day an event begins. At a Fest each game has its own. */
 export function parseEventStart(html: string): string | null {
-  return parseReleaseDate(
-    text(html.match(/開催日時<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/)?.[1] ?? ""),
-  );
+  const when =
+    html.match(/開催日時<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/) ??
+    html.match(/デジモンカードゲーム[\s\u200B]*<\/h6>\s*<p>開催日程：([^<]*)/);
+  return parseReleaseDate(text(when?.[1] ?? ""));
 }

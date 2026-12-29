@@ -10594,7 +10594,7 @@
           },
           "label": {
             "type": "string",
-            "description": "显示用的编号,如 PB-26;没有编号的 Premium Bandai 商品为 PB。"
+            "description": "显示用的编号,如 PB-26。没有编号的商品:Premium Bandai 的为 PB,其余为空字符串。"
           },
           "name": {
             "type": "string"
@@ -10672,7 +10672,7 @@
           },
           "label": {
             "type": "string",
-            "description": "显示用的编号,如 PB-26;没有编号的 Premium Bandai 商品为 PB。"
+            "description": "显示用的编号,如 PB-26。没有编号的商品:Premium Bandai 的为 PB,其余为空字符串。"
           },
           "name": {
             "type": "string"

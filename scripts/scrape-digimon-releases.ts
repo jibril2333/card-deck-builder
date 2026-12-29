@@ -56,23 +56,24 @@ async function page(url: string): Promise<string> {
   return res.text();
 }
 
-/** The number or date the product list leaves out, where another page has it. */
-async function complete(r: ScrapedRelease): Promise<ScrapedRelease> {
-  if (r.code === null) {
-    const key = { ...r, code: keyOfPage(r.page_url) };
-    if (!r.cards_url) return key;
-    const cards = await page(r.cards_url);
-    const code = codeInCards(cards, r.name);
-    if (code) return { ...r, code };
-    // One product's button leads to the cards of another.
-    if (parseSetCards(cards, key).length > 0) return key;
-    return { ...key, cards_url: SEARCH_URL + encodeURIComponent(r.name) };
-  }
-  if (r.release_date === null) {
-    const event = eventOf(await page(r.page_url), r.page_url);
-    if (event) return { ...r, release_date: parseEventStart(await page(event)) };
-  }
-  return r;
+/** The number the product list leaves out, or what stands in for it. */
+async function numbered(r: ScrapedRelease): Promise<ScrapedRelease> {
+  const key = { ...r, code: keyOfPage(r.page_url) };
+  if (!r.cards_url) return key;
+  const cards = await page(r.cards_url);
+  const code = codeInCards(cards, r.name);
+  if (code) return { ...r, code };
+  if (parseSetCards(cards, key).length > 0) return key;
+  // A button can lead to another product's cards, or to none. A name that ends
+  // in brackets has there what tells it from its like: （ラストティラノモン）.
+  const search = r.name.match(/（[^（）]+）$/)?.[0] ?? r.name;
+  return { ...key, cards_url: SEARCH_URL + encodeURIComponent(search) };
+}
+
+/** The date the product list leaves out, where the product was at an event. */
+async function dateOf(r: ScrapedRelease): Promise<string | null> {
+  const event = eventOf(await page(r.page_url), r.page_url);
+  return event ? parseEventStart(await page(event)) : null;
 }
 
 async function main() {
@@ -84,12 +85,15 @@ async function main() {
   const before = new Map(
     (
       db
-        .prepare("SELECT code, name_en, release_date, page_url FROM set_releases")
+        .prepare(
+          "SELECT code, name_en, release_date, page_url, cards_url FROM set_releases",
+        )
         .all() as {
         code: string;
         name_en: string | null;
         release_date: string;
         page_url: string;
+        cards_url: string | null;
       }[]
     ).map((r) => [r.page_url, r]),
   );
@@ -97,15 +101,26 @@ async function main() {
   progress(1, "补查编号和首发日");
   const dated: Dated[] = [];
   for (const r of listed) {
+    const known = before.get(r.page_url);
     let full = r;
     try {
-      full = await complete(r);
+      // Looked up once: the cards of a product stay where they were found.
+      if (r.code === null)
+        full = known?.cards_url
+          ? { ...r, code: known.code, cards_url: known.cards_url }
+          : await numbered(r);
+      if (r.release_date === null)
+        full = { ...full, release_date: await dateOf(r) };
     } catch (e) {
       console.warn(`[releases] ${r.name} not completed:`, e);
     }
-    const code = full.code ?? before.get(r.page_url)?.code;
-    const release_date = full.release_date ?? before.get(r.page_url)?.release_date;
-    if (!code || !release_date || dated.some((d) => d.code === code)) continue;
+    const code = full.code ?? known?.code;
+    const release_date = full.release_date ?? known?.release_date;
+    if (!code || !release_date) {
+      console.warn(`[releases] ${r.name} left out: no ${code ? "date" : "code"}`);
+      continue;
+    }
+    if (dated.some((d) => d.code === code)) continue;
     dated.push({ ...full, code, release_date });
   }
 
@@ -144,11 +159,15 @@ async function main() {
     db.exec("DELETE FROM set_releases");
     const insert = db.prepare(
       `INSERT INTO set_releases
-         (code, name_ja, name_en, release_date, price, image_url, page_url, cards_url)
-       VALUES (@code, @name, @name_en, @release_date, @price, @image_url, @page_url, @cards_url)`,
+         (code, premium, name_ja, name_en, release_date, price, image_url, page_url, cards_url)
+       VALUES (@code, @premium, @name, @name_en, @release_date, @price, @image_url, @page_url, @cards_url)`,
     );
     for (const r of dated)
-      insert.run({ ...r, name_en: english.get(r.code) ?? null });
+      insert.run({
+        ...r,
+        premium: r.premium ? 1 : 0,
+        name_en: english.get(r.code) ?? null,
+      });
   }).immediate();
   console.log("[releases] done.");
   db.close();

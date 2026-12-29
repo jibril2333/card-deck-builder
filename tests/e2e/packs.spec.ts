@@ -9,7 +9,7 @@ test("lists the packs by date, and opens their cards", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/digimon\/packs$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /卡包\s*6 个卡包/,
+    /卡包\s*7 个卡包/,
   );
 
   const sections = page.getByRole("main").getByRole("region");
@@ -34,10 +34,11 @@ test("lists the packs by date, and opens their cards", async ({ page }) => {
   ]);
 
   await expect(sections.nth(2).getByRole("article")).toHaveText([
-    /PB2019-08テストバインダーセット定价 ¥2,500收录 1 张官网/,
+    /^PB2019-08テストバインダーセット定价 ¥2,500收录 1 张官网/,
+    /^2019-07-18テストグランプリセット定价 ¥4,500收录 2 张官网/,
   ]);
 
-  await page.getByRole("link", { name: "收录 2 张" }).click();
+  await page.getByRole("link", { name: "收录 2 张" }).first().click();
   await expect(page).toHaveURL(/\/digimon\?pack=ZZ-03$/);
   await expect(page.locator(".card-grid").getByRole("link")).toHaveText([
     /BT1-009/,

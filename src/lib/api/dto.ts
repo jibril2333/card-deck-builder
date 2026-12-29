@@ -534,7 +534,7 @@ export function deckDetail(
 export function releaseDto(r: digimon.Release, lang: CardLang) {
   return {
     code: r.code,
-    label: packLabel(r.code),
+    label: packLabel(r),
     name: packTitle(r, lang),
     release_date: r.release_date,
     price_yen: r.price,

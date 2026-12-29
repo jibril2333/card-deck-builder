@@ -168,9 +168,10 @@ describe("cardsNewerThan", () => {
 });
 
 describe("packLabel", () => {
-  it("shows the number, or the shop of a pack without one", () => {
-    expect(packLabel("BT-28")).toBe("BT-28");
-    expect(packLabel("d-storage-set")).toBe("PB");
-    expect(packLabel("25th_memorialcollection")).toBe("PB");
+  it("shows the number, and of a pack without one at most the shop", () => {
+    expect(packLabel({ code: "BT-28", premium: false })).toBe("BT-28");
+    expect(packLabel({ code: "PB-26", premium: true })).toBe("PB-26");
+    expect(packLabel({ code: "d-storage-set", premium: true })).toBe("PB");
+    expect(packLabel({ code: "dc-1_gp-set", premium: false })).toBe("");
   });
 });

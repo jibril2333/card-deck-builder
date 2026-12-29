@@ -54,6 +54,7 @@ describe("parseReleases", () => {
     expect(parseReleases(html, PAGE)).toEqual([
       {
         code: "BT-28",
+        premium: false,
         name: "ブースターパック ABYSS OF X",
         release_date: "2027-03-06",
         price: 240,
@@ -92,7 +93,7 @@ describe("parseReleases", () => {
     ]);
   });
 
-  it("keeps a Premium Bandai box whose number is left out, to look it up", () => {
+  it("keeps a product with cards but no number, whoever sells it", () => {
     const html = [
       product("premium", "goods/nexus-of-digimon/", "デジモンカードゲーム TAMER’S CARD SET", "2026年11月より 順次発送予定", "24,200円（税込）", "/cards/?free=x"),
       product("premium", "goods/sleeve_digimon25th.php", "デジモンカードゲーム スリーブセット", "2022年11月発送予定"),
@@ -100,8 +101,9 @@ describe("parseReleases", () => {
       product("goods", "goods/world-tamers-box-01.php", "デジモンカードゲーム WORLD TAMER'S BOX", "2025年4月", "3,000円（税込）", "/cards/?free=y"),
     ].join("");
     expect(parseReleases(html, PAGE)).toMatchObject([
-      { code: null, name: "TAMER’S CARD SET", release_date: "2026-11" },
-      { code: null, name: "NEXT SET", cards_url: null },
+      { code: null, premium: true, name: "TAMER’S CARD SET", release_date: "2026-11" },
+      { code: null, premium: true, name: "NEXT SET", cards_url: null },
+      { code: null, premium: false, name: "WORLD TAMER'S BOX", release_date: "2025-04" },
     ]);
   });
 
@@ -172,6 +174,18 @@ describe("the date of a pack sold at an event first", () => {
         <dt>開催日時</dt>
         <dd>2026年12月26日(土) ～ 2027年1月17日(日)</dd></dl>`),
     ).toBe("2026-12-26");
+  });
+
+  it("takes the game's own day at BANDAI CARD GAMES Fest", () => {
+    const fest = "https://www.bandaicardgames-fest.com/26-27/jp/tokyo/";
+    expect(eventOf(`<main><a class="btn" href="${fest}" target="_blank"></a></main>`, PAGE)).toBe(fest);
+    expect(
+      parseEventStart(`
+        <h5>開催日程</h5> <p>2027年2月20日(土) ～ 2月21日(日) / 3月6日(土) ～ 3月7日(日)</p>
+        <h6>UNION ARENA</h6> <p>開催日程：2027年2月20日(土) ～ 2月21日(日)<br>TOC</p>
+        <h6>バトルスピリッツ</h6> <h6>デジモンカードゲーム\u200B</h6>
+        <p>開催日程：2027年3月6日(土) ～ 3月7日(日)<br>池袋</p>`),
+    ).toBe("2027-03-06");
   });
 
   it("is null without one", () => {

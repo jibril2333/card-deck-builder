@@ -253,12 +253,13 @@ const SEED_SETS: [string, string, number][] = [
   ["BT-01", "ブースターパック NEW EVOLUTION【BT-01】", 90],
 ];
 
-/** Code, Japanese and English title, date, price. The first two are out. */
+/** Code, Japanese and English title, date, price. The 2099 ones are not out. */
 const SEED_RELEASES: [string, string, string | null, string, number | null][] = [
   ["ZZ-03", "テストブースター", null, "2020-01-25", 220],
   ["ZZ-04", "テストパック", null, "2020-02", 220],
-  // Without a number, known by its product page's name.
+  // Without a number, known by their product pages' names.
   ["test-binder-set", "テストバインダーセット", null, "2019-08", 2500],
+  ["test-gp-set", "テストグランプリセット", null, "2019-07-18", 4500],
   ["ST-98", "スタートデッキ テスト", null, "2099-03", null],
   ["ST-99", "アドバンスデッキ テスト", null, "2099-03-06", 3600],
   ["BT-01", "ブースターパック NEW EVOLUTION", "BOOSTER NEW EVOLUTION", "2099-01-23", 240],
@@ -271,7 +272,12 @@ const SEED_SET_CARDS: [string, string][] = [
   ["ZZ-03", "ZZ3-001"],
   ["ZZ-03", "ZZ3-999"],
   ["test-binder-set", "ZZ3-001"],
+  ["test-gp-set", "BT1-009"],
+  ["test-gp-set", "ZZ3-001"],
 ];
+
+/** The ones Premium Bandai sells. */
+const SEED_PREMIUM = ["test-binder-set"];
 
 /** One trigger with two partners, mirroring the real Chaosmon: Valdur Arm row. */
 const SEED_PAIRS: [string, string][] = [
@@ -541,18 +547,20 @@ export function seedDigimonDb(dbPath: string): void {
     for (const [code, name, order] of SEED_SETS)
       insertSet.run(code, name, order);
 
-    // The same for set_releases and migration 45.
+    // The same for set_releases and migrations 45 and 48.
     db.exec(`
       CREATE TABLE IF NOT EXISTS set_releases (
         code TEXT PRIMARY KEY, name_ja TEXT NOT NULL, name_en TEXT,
         release_date TEXT NOT NULL, price INTEGER, image_url TEXT,
-        page_url TEXT NOT NULL
+        page_url TEXT NOT NULL, premium INTEGER NOT NULL DEFAULT 0
       )`);
     const insertRelease = db.prepare(
-      `INSERT INTO set_releases (code, name_ja, name_en, release_date, price, page_url)
-       VALUES (?, ?, ?, ?, ?, 'https://example.com/products/')`,
+      `INSERT INTO set_releases
+         (code, name_ja, name_en, release_date, price, page_url, premium)
+       VALUES (?, ?, ?, ?, ?, 'https://example.com/products/', ?)`,
     );
-    for (const release of SEED_RELEASES) insertRelease.run(...release);
+    for (const release of SEED_RELEASES)
+      insertRelease.run(...release, SEED_PREMIUM.includes(release[0]) ? 1 : 0);
 
     // And for set_cards and migration 46.
     db.exec(`
